@@ -21,13 +21,13 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
 		public function get_addon_form_settings( $form_id )
 		{
 			global $wpdb, $cp_appb_plugin;
-  
+
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'attachical');
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'base_summary');
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'base_description');
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'cal_tzid');
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'ical_uselocal');
-            
+
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'ical_organizer');
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'ical_organizername');
             $cp_appb_plugin->add_field_verify ($wpdb->prefix.$this->form_table, 'ical_organizeremail');
@@ -67,7 +67,7 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
             }
 
 			$rows = $wpdb->get_results(
-						$wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_icalexport WHERE formid=%d", $form_id )  
+						$wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_icalexport WHERE formid=%d", $form_id )
 					);
 			if (!count($rows))
 			{
@@ -80,7 +80,7 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
                 $row["base_description"] = 'Booking for %email%';
                 $row["ical_uselocal"] = '0';
                 $row["ical_organizer"] = '0';
-                $row["ical_organizername"] = sanitize_text_field(wp_unslash($_SERVER["HTTP_HOST"]));
+                $row["ical_organizername"] = isset($_SERVER["HTTP_HOST"]) ? sanitize_text_field(wp_unslash($_SERVER["HTTP_HOST"])) : '';
                 $row["ical_organizeremail"] = sanitize_email($cp_appb_plugin->get_option('fp_from_email'));
 			} else {
 			    $row["observe_day_light"] = $rows[0]->observe_day_light;
@@ -112,20 +112,20 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
                     <tr valign="top">
                     <th scope="row"><?php esc_html_e('iCal timezone difference', 'appointment-hour-booking');  ?></th>
                     <td><select name="cal_time_zone_modify">
-                          <option value="">- none -</option>
+                          <option value="">- none (use WordPress / selected timezone) -</option>
                           <?php
                             for ($i=-23;$i<24; $i++)
                             {
                                 $orgi = $i;
                                 if ($orgi > 0) $orgi--;
                                 $text = " ".($i<=0?"":"+").$i.":30 hours"; $text2 = " ".($i<=0?"+".(-1*$orgi):"-".$orgi).":30 hours";
-                                echo '<option value="'.esc_attr($text).'" '.($row["cal_time_zone_modify"] == trim($text)?' selected':'').'>'.esc_html($text2).'</option>';
+                                echo '<option value="'.esc_attr($text).'" '.(trim($row["cal_time_zone_modify"]) == trim($text)?' selected':'').'>'.esc_html($text2).'</option>';
                                 $text_a = " ".($i<=0?"":"+").$i." hours"; $text_a2 = " ".($i<=0?"+".(-1*$i):"-".$i).":00 hours";
-                                echo '<option value="'.esc_attr($text_a).'" '.($row["cal_time_zone_modify"] == trim($text_a)?' selected':'').'>'.esc_html($text_a2).'</option>';
+                                echo '<option value="'.esc_attr($text_a).'" '.(trim($row["cal_time_zone_modify"]) == trim($text_a)?' selected':'').'>'.esc_html($text_a2).'</option>';
                             }
                           ?>
                          </select>
-                         <br /><em>Note: Based in your computer timezone the recommended setting for this field is <strong><span id="ahbrectime"></span> hours</strong></em>
+                         <br /><em>Note: Only used if no timezone is selected below. Based on your computer timezone, your current UTC offset is <strong><span id="ahbrectime"></span> hours</strong>.</em>
                     </td>
                     </tr>
 
@@ -133,13 +133,12 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
                     <tr valign="top">
                     <th scope="row"><?php esc_html_e('Include timezone ID in iCal file?', 'appointment-hour-booking'); ?></th>
                     <td><select name="cal_tzid">
-                        <?php $tzone =  wp_timezone_string(); if (substr($tzone,0,1) == "+" || substr($tzone,0,1) == "-") $tzone = "GMT".$tzone; ?>
-                          <option value="" <?php if ($row["cal_tzid"] == '') echo ' selected'; ?>>- No, don't include it - (select this if you are not sure)</option>
+                          <option value="" <?php if ($row["cal_tzid"] == '') echo ' selected'; ?>>- Auto (use WordPress site timezone) -</option>
                           <?php foreach ($this->timezones as $value) { ?>
                           <option value="<?php echo esc_attr($value); ?>"  <?php if ($row["cal_tzid"] == $value) echo ' selected'; ?>><?php echo esc_html($value); ?></option>
                           <?php } ?>
                          </select>
-                         <br /><em>Note: Use this adjusting also the above field for the iCal timezone difference.</em>
+                         <br /><em>Note: Recommended. Selecting your timezone automatically converts bookings to UTC and handles winter/summer daylight saving time (DST) accurately. When a timezone is selected here, the manual offset and DST options are ignored.</em>
                     </td>
                     </tr>
 
@@ -150,6 +149,7 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
                           <option value="true" <?php if ($row["observe_day_light"] == '' || $row["observe_day_light"] == 'true') echo ' selected'; ?>>Yes</option>
                           <option value="false" <?php if ($row["observe_day_light"] == 'false') echo ' selected'; ?>>No</option>
                          </select>
+                         <br /><em>Note: Applies only when using a manual timezone offset without a named timezone.</em>
                     </td>
                     </tr>
                     <tr valign="top">
@@ -177,7 +177,7 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
                           <option value="1" <?php if ($row["attachical"] == '1') echo ' selected'; ?>>Yes - for all emails (excluding cancelled and rejected items)</option>
                           <option value="2" <?php if ($row["attachical"] == '2') echo ' selected'; ?>>Yes - for approved items only</option>
                          </select>
-                         <br />                         
+                         <br />
                     </td>
                     </tr>
                     <tr valign="top">
@@ -197,8 +197,8 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
 
                     <tr valign="top">
                     <th scope="row"><?php esc_html_e('Include Organizer info?', 'appointment-hour-booking'); ?></th>
-                    <td><select name="ical_organizer" id="ical_organizer"onchange="javascript:ahb_icalexp_checkorg();">
-                          <option value="0" <?php if ($row["ical_organizer"] == '0' || $row["attachical"] == '0') echo ' selected'; ?>>No</option>
+                    <td><select name="ical_organizer" id="ical_organizer" onchange="javascript:ahb_icalexp_checkorg();">
+                          <option value="0" <?php if ($row["ical_organizer"] == '' || $row["ical_organizer"] == '0') echo ' selected'; ?>>No</option>
                           <option value="1" <?php if ($row["ical_organizer"] == '1') echo ' selected'; ?>>Yes</option>
                          </select>
                          <div id="ahb_ical_organizerdata" style="margin-top:10px;">
@@ -206,12 +206,12 @@ if( !class_exists( 'CPAPPB_iCalExport' ) )
                            <input name="ical_organizername" type="text" size="40" value="<?php echo esc_attr($row["ical_organizername"]); ?>" /><br /><br />
                            <strong><?php esc_html_e('Organizer email', 'appointment-hour-booking'); ?>:</strong><br />
                            <input name="ical_organizeremail" type="text" size="40" value="<?php echo esc_attr($row["ical_organizeremail"]); ?>" />
-                           
-                           
+
+
                          </div>
                     </td>
-                    </tr>                    
-                    
+                    </tr>
+
                   </table>
 				</div>
 			</div>
@@ -278,11 +278,11 @@ ahb_icalexp_checkorg();
          */
         protected function update_database() {
             global $wpdb;
-            
+
             $charset_collate = $wpdb->get_charset_collate();
-            
+
             $table_name = $wpdb->prefix . sanitize_key( $this->form_table );
-            
+
             $sql = "CREATE TABLE {$table_name} (
                 id mediumint(9) NOT NULL AUTO_INCREMENT,
                 formid int NOT NULL,
@@ -309,6 +309,230 @@ ahb_icalexp_checkorg();
             return $cp_appb_plugin->get_site_url()."?cpappb_app=calfeed&id=".$form_id."&verify=".substr(md5($form_id.get_option('CPAHB_PASSCODE',"")),0,10);
         }
 
+        /**
+         * Return default iCal settings object when a form has not saved custom iCal settings yet.
+         */
+        private function get_default_settings_object()
+        {
+            $obj                       = new stdClass();
+            $obj->observe_day_light    = 'true';
+            $obj->ical_daylight_zone   = 'EUROPE';
+            $obj->cal_time_zone_modify = '';
+            $obj->attachical           = '0';
+            $obj->cal_tzid             = '';
+            $obj->base_summary         = 'Booking for %email%';
+            $obj->base_description     = 'Booking for %email%';
+            $obj->ical_uselocal        = '0';
+            $obj->ical_organizer       = '0';
+            $obj->ical_organizername   = '';
+            $obj->ical_organizeremail  = '';
+            return $obj;
+        }
+
+        /**
+         * Parse legacy cal_time_zone_modify values such as "-1 hours", "+2 hours", "-1:30 hours"
+         * into signed minutes to add when converting local time to UTC.
+         */
+        private function parse_offset_minutes( $modify_str )
+        {
+            $modify_str = trim( (string) $modify_str );
+            if ( '' === $modify_str ) {
+                return 0;
+            }
+
+            if ( preg_match( '/^([+-])?\s*(\d+)(?::(\d{2}))?\s*hours?$/i', $modify_str, $matches ) ) {
+                $sign  = ( isset( $matches[1] ) && '-' === $matches[1] ) ? -1 : 1;
+                $hours = intval( $matches[2] );
+                $mins  = isset( $matches[3] ) && '' !== $matches[3] ? intval( $matches[3] ) : 0;
+                return $sign * ( ( $hours * 60 ) + $mins );
+            }
+
+            return 0;
+        }
+
+        /**
+         * Determine whether a YYYY-MM-DD booking date falls inside DST for manual legacy zones.
+         */
+        private function is_date_in_dst( $date_ymd, $zone )
+        {
+            if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date_ymd, $m ) ) {
+                return false;
+            }
+
+            $year = intval( $m[1] );
+            $zone = strtoupper( trim( (string) $zone ) );
+
+            try {
+                $utc      = new DateTimeZone( 'UTC' );
+                $date_obj = new DateTime( $date_ymd . ' 00:00:00', $utc );
+
+                if ( 'AU' === $zone ) {
+                    // Southern Hemisphere: First Sunday of October -> First Sunday of April
+                    $dst_start = new DateTime( "first Sunday of October {$year}", $utc );
+                    $dst_stop  = new DateTime( "first Sunday of April {$year}", $utc );
+                    return ( $date_obj >= $dst_start || $date_obj < $dst_stop );
+                }
+
+                if ( 'NZ' === $zone ) {
+                    // Southern Hemisphere: Last Sunday of September -> First Sunday of April
+                    $dst_start = new DateTime( "last Sunday of September {$year}", $utc );
+                    $dst_stop  = new DateTime( "first Sunday of April {$year}", $utc );
+                    return ( $date_obj >= $dst_start || $date_obj < $dst_stop );
+                }
+
+                if ( 'EUROPE' === $zone ) {
+                    // Northern Hemisphere: Last Sunday of March -> Last Sunday of October
+                    $dst_start = new DateTime( "last Sunday of March {$year}", $utc );
+                    $dst_stop  = new DateTime( "last Sunday of October {$year}", $utc );
+                    return ( $date_obj >= $dst_start && $date_obj < $dst_stop );
+                }
+
+                // USA: Second Sunday of March -> First Sunday of November
+                $dst_start = new DateTime( "second Sunday of March {$year}", $utc );
+                $dst_stop  = new DateTime( "first Sunday of November {$year}", $utc );
+                return ( $date_obj >= $dst_start && $date_obj < $dst_stop );
+            } catch ( Exception $e ) {
+                return false;
+            }
+        }
+
+        /**
+         * Build RFC 5545 DTSTART and DTEND property values consistently for both the iCal feed and email attachments.
+         *
+         * @param string   $date             Booking date (YYYY-MM-DD).
+         * @param string   $slot             Booking slot ("HH:MM/HH:MM").
+         * @param int      $duration_minutes Duration in minutes.
+         * @param stdClass $settings         iCal add-on settings row.
+         * @return array                     Array with 'dtstart' and 'dtend' strings (starting with ':').
+         */
+        private function build_ical_event_times( $date, $slot, $duration_minutes, $settings )
+        {
+            $time_parts = explode( '/', (string) $slot );
+            $start_time = isset( $time_parts[0] ) ? trim( $time_parts[0] ) : '00:00';
+            $start_raw  = trim( (string) $date ) . ' ' . $start_time;
+            $duration   = max( 0, intval( $duration_minutes ) );
+            $utc        = new DateTimeZone( 'UTC' );
+
+            // 1. Fixed to local time (floating time): never apply timezone offsets or DST shifts.
+            if ( isset( $settings->ical_uselocal ) && '1' === (string) $settings->ical_uselocal ) {
+                try {
+                    $dt_start = new DateTime( $start_raw, $utc );
+                    $dt_end   = clone $dt_start;
+                    $dt_end->modify( '+' . $duration . ' minutes' );
+
+                    return array(
+                        'dtstart' => ':' . $dt_start->format( 'Ymd\THis' ),
+                        'dtend'   => ':' . $dt_end->format( 'Ymd\THis' ),
+                    );
+                } catch ( Exception $e ) {
+                    $start_ts = strtotime( $start_raw . ' UTC' );
+                    $end_ts   = $start_ts + ( $duration * 60 );
+                    return array(
+                        'dtstart' => ':' . gmdate( 'Ymd\THis', $start_ts ),
+                        'dtend'   => ':' . gmdate( 'Ymd\THis', $end_ts ),
+                    );
+                }
+            }
+
+            // 2. Explicit IANA timezone selected: convert accurately to UTC (handles winter/summer DST automatically).
+            $tzid = isset( $settings->cal_tzid ) ? trim( (string) $settings->cal_tzid ) : '';
+            if ( '' !== $tzid ) {
+                try {
+                    $tz       = new DateTimeZone( $tzid );
+                    $dt_start = new DateTime( $start_raw, $tz );
+                    $dt_start->setTimezone( $utc );
+                    $dt_end   = clone $dt_start;
+                    $dt_end->modify( '+' . $duration . ' minutes' );
+
+                    return array(
+                        'dtstart' => ':' . $dt_start->format( 'Ymd\THis\Z' ),
+                        'dtend'   => ':' . $dt_end->format( 'Ymd\THis\Z' ),
+                    );
+                } catch ( Exception $e ) {
+                    // Fall through if an invalid timezone string was stored.
+                }
+            }
+
+            // 3. No explicit TZID and no manual offset: use WordPress site timezone automatically.
+            $manual_modify = isset( $settings->cal_time_zone_modify ) ? trim( (string) $settings->cal_time_zone_modify ) : '';
+            if ( '' === $manual_modify ) {
+                $wp_tz_string = (string) get_option( 'timezone_string', '' );
+                if ( '' !== $wp_tz_string ) {
+                    try {
+                        $tz       = new DateTimeZone( $wp_tz_string );
+                        $dt_start = new DateTime( $start_raw, $tz );
+                        $dt_start->setTimezone( $utc );
+                        $dt_end   = clone $dt_start;
+                        $dt_end->modify( '+' . $duration . ' minutes' );
+
+                        return array(
+                            'dtstart' => ':' . $dt_start->format( 'Ymd\THis\Z' ),
+                            'dtend'   => ':' . $dt_end->format( 'Ymd\THis\Z' ),
+                        );
+                    } catch ( Exception $e ) {
+                        // Fall through to GMT offset handling.
+                    }
+                }
+
+                // WordPress configured with a manual GMT offset (e.g. UTC+1).
+                $gmt_offset     = floatval( get_option( 'gmt_offset', 0 ) );
+                $offset_minutes = intval( round( -1 * $gmt_offset * 60 ) );
+            } else {
+                // 4. Legacy manual offset (e.g. "-1 hours", "+5:30 hours").
+                $offset_minutes = $this->parse_offset_minutes( $manual_modify );
+            }
+
+            // Apply manual DST adjustment only when no named IANA timezone was used.
+            if ( isset( $settings->observe_day_light ) && 'true' === (string) $settings->observe_day_light ) {
+                $dst_zone = isset( $settings->ical_daylight_zone ) ? $settings->ical_daylight_zone : 'EUROPE';
+                if ( $this->is_date_in_dst( trim( (string) $date ), $dst_zone ) ) {
+                    $offset_minutes -= 60;
+                }
+            }
+
+            try {
+                $dt_start = new DateTime( $start_raw, $utc );
+                if ( 0 !== $offset_minutes ) {
+                    $dt_start->modify( ( $offset_minutes > 0 ? '+' : '' ) . $offset_minutes . ' minutes' );
+                }
+                $dt_end = clone $dt_start;
+                $dt_end->modify( '+' . $duration . ' minutes' );
+
+                return array(
+                    'dtstart' => ':' . $dt_start->format( 'Ymd\THis\Z' ),
+                    'dtend'   => ':' . $dt_end->format( 'Ymd\THis\Z' ),
+                );
+            } catch ( Exception $e ) {
+                $start_ts = strtotime( $start_raw . ' UTC' ) + ( $offset_minutes * 60 );
+                $end_ts   = $start_ts + ( $duration * 60 );
+
+                return array(
+                    'dtstart' => ':' . gmdate( 'Ymd\THis\Z', $start_ts ),
+                    'dtend'   => ':' . gmdate( 'Ymd\THis\Z', $end_ts ),
+                );
+            }
+        }
+
+        /**
+         * Convert a stored WordPress local MySQL timestamp (or Unix timestamp) to RFC 5545 UTC format.
+         */
+        private function format_utc_stamp( $timestamp_or_mysql )
+        {
+            if ( is_int( $timestamp_or_mysql ) || ctype_digit( (string) $timestamp_or_mysql ) ) {
+                return gmdate( 'Ymd\THis\Z', intval( $timestamp_or_mysql ) );
+            }
+
+            try {
+                $tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+                $dt = new DateTime( (string) $timestamp_or_mysql, $tz );
+                $dt->setTimezone( new DateTimeZone( 'UTC' ) );
+                return $dt->format( 'Ymd\THis\Z' );
+            } catch ( Exception $e ) {
+                $ts = strtotime( (string) $timestamp_or_mysql );
+                return gmdate( 'Ymd\THis\Z', $ts ? $ts : time() );
+            }
+        }
+
 		public function pp_iCalExport_update_status( )
 		{
             global $wpdb, $cp_appb_plugin;
@@ -328,17 +552,18 @@ ahb_icalexp_checkorg();
             global $wpdb, $cp_appb_plugin;
 
             header("Content-Type: text/calendar; charset=utf-8");
-            header("Content-Disposition: attachment; filename=\"events_".gmdate("Y-m-d_H-i-s").".ics\""); 
+            header("Content-Disposition: attachment; filename=\"events_".gmdate("Y-m-d_H-i-s").".ics\"");
 
             $updatefeaturetime = strtotime('2019-03-05');
 
-            echo "BEGIN:VCALENDAR\n";
-            echo "PRODID:-//CodePeople//Appointment Hour Booking for WordPress//EN\n";
-            echo "VERSION:2.0\n";
+            echo "BEGIN:VCALENDAR\r\n";
+            echo "PRODID:-//CodePeople//Appointment Hour Booking for WordPress//EN\r\n";
+            echo "VERSION:2.0\r\n";
 
             $icalSettings = $wpdb->get_results(
-						$wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_icalexport WHERE formid=%d", $form_id )   
+						$wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_icalexport WHERE formid=%d", $form_id )
 					);
+            $settings = ! empty( $icalSettings ) ? $icalSettings[0] : $this->get_default_settings_object();
 
             $from = gmdate("Y-m-d",strtotime($date_from));
             $to = gmdate("Y-m-d",strtotime($date_to));
@@ -348,24 +573,26 @@ ahb_icalexp_checkorg();
             $args = array( $cp_appb_plugin->blocked_by_admin_indicator );
             if ( $form_id ) {
                 $sql   .= "AND formid = %d ";
-                $args[] = $form_id; 
+                $args[] = $form_id;
             }
             $sql   .= "AND time <= %s ORDER BY time DESC LIMIT 0, 1000";
             $args[] = $to;
-            
-            // Ignore the sniffer warning since $sql contains properly prepared SQL 
-            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared            
-            $rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ) ); 
+
+            // Ignore the sniffer warning since $sql contains properly prepared SQL
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            $rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ) );
 
             $blockedstatuses = explode(",", get_option('cp_cpappb_statuses_block',''));
             $blockedstatuses[] = '';
+
+            $server_name = isset($_SERVER["SERVER_NAME"]) ? sanitize_text_field(wp_unslash($_SERVER["SERVER_NAME"])) : 'localhost';
 
             foreach($rows as $item)
                 if ($item->ipaddr != 'remote-ical-file')
                 {
                     $data = unserialize($item->posted_data);
-					if (!is_array($data)) $data = array();  
-					if (!isset($data["apps"]) || !is_array($data["apps"])) $data["apps"] = array();                      
+					if (!is_array($data)) $data = array();
+					if (!isset($data["apps"]) || !is_array($data["apps"])) $data["apps"] = array();
                     $ct = 0;
                     foreach($data["apps"] as $app)
                         if (
@@ -374,37 +601,12 @@ ahb_icalexp_checkorg();
                            )
                         {
                             $ct++;
-                            $time = explode("/", $app["slot"]);
-                            $datetime = $app["date"]." ".trim($time[0]);
-                            $duration = "+".$app["duration"]." minutes";
                             $submissiontime = strtotime($item->time);
-                            if ( isset($icalSettings[0]->observe_day_light) && $icalSettings[0]->observe_day_light === 'true' )
-                            {
-                                $full_date = gmdate("Ymd",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify));
-                                $year = substr($full_date,0,4);
+                            $utc_stamp      = $this->format_utc_stamp($item->time);
+                            $event_times    = $this->build_ical_event_times($app["date"], $app["slot"], $app["duration"], $settings);
 
-                                if (strtoupper($icalSettings[0]->ical_daylight_zone) == 'AU')
-                                {
-                                    $dst_start = strtotime('first Sunday GMT', strtotime("1 April $year GMT")); // First Sunday April
-                                    $dst_stop = strtotime('first Sunday GMT', strtotime("1 October $year GMT")); // First Sunday September
-                                } else if (strtoupper($icalSettings[0]->ical_daylight_zone) == 'NZ')
-                                {
-                                    $dst_start = strtotime('first Sunday GMT', strtotime("1 April $year GMT")); // First Sunday April
-                                    $dst_stop = strtotime('last Sunday GMT', strtotime("1 October $year GMT")); // Last Sunday September
-                                } else if (strtoupper($icalSettings[0]->ical_daylight_zone) == 'EUROPE')
-                                {
-                                    $dst_start = strtotime('last Sunday GMT', strtotime("1 April $year GMT")); // Last Sunday March
-                                    $dst_stop = strtotime('last Sunday GMT', strtotime("1 November $year GMT")); // Last Sunday October
-                                } else { // USA
-                                    $dst_start = strtotime('second Sunday GMT', strtotime("1 March $year GMT")); // Second Sunday March
-                                    $dst_stop = strtotime('first Sunday GMT', strtotime("1 November $year GMT")); // First Sunday November
-                                }
-                                if ($full_date >= gmdate("Ymd",$dst_start) && $full_date < gmdate("Ymd",$dst_stop))
-                                    $datetime = gmdate("Y-m-d H:i",strtotime($datetime." -1 hour")); // changed from -1 hour
-                            }
-
-                            $base_summary = $icalSettings[0]->base_summary;
-                            $base_description = $icalSettings[0]->base_description;
+                            $base_summary = $settings->base_summary;
+                            $base_description = $settings->base_description;
 
                             $base_summary = str_replace ('<%', '%', $base_summary);
                             $base_description = str_replace ('<%', '%', $base_description);
@@ -425,83 +627,65 @@ ahb_icalexp_checkorg();
                             $base_summary = str_replace("<br>",'\n',str_replace("<br />",'\n',str_replace("\r",'',str_replace("\n",'\n',$base_summary)) ));
                             $base_description = str_replace("<br>",'\n',str_replace("<br />",'\n',str_replace("\r",'',str_replace("\n",'\n',$base_description)) ));
 
-                            echo "BEGIN:VEVENT\n"; 
-                            echo "DTSTART".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify))."T".gmdate("His",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify))).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                            echo "DTEND".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify.$duration))."T".gmdate("His",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify.$duration))).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                            echo "DTSTAMP".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",$submissiontime)."T".gmdate("His",$submissiontime)).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                            echo "UID:uid".esc_html($item->id.'_'.$ct."@".sanitize_text_field(wp_unslash($_SERVER["SERVER_NAME"])).($submissiontime > $updatefeaturetime?$form_id:''))."\n";
-                            echo "DESCRIPTION:".esc_html(wp_strip_all_tags($base_description))."\n";
-                            echo "LAST-MODIFIED".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",$submissiontime)."T".gmdate("His",$submissiontime)).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                            echo "LOCATION:\n";
-                            echo "SEQUENCE:0\n";
-                            echo "STATUS:CONFIRMED\n";
-                            if ($icalSettings[0]->ical_organizer == '1')
-                                echo "ORGANIZER;CN=\"".esc_html($cp_appb_plugin->replace_tags($icalSettings[0]->ical_organizername, $data, false, $ct-1))."\":MAILTO:".esc_html(sanitize_email($cp_appb_plugin->replace_tags($icalSettings[0]->ical_organizeremail, $data, false, $ct-1)))."\r\n";                            
-                            echo "SUMMARY:".esc_html(wp_strip_all_tags($base_summary))."\n";
-                            echo "TRANSP:OPAQUE\n";
-                            echo "END:VEVENT\n";
+                            echo "BEGIN:VEVENT\r\n";
+                            echo "DTSTART".esc_html($event_times['dtstart'])."\r\n";
+                            echo "DTEND".esc_html($event_times['dtend'])."\r\n";
+                            echo "DTSTAMP:".esc_html($utc_stamp)."\r\n";
+                            echo "UID:uid".esc_html($item->id.'_'.$ct."@".$server_name.($submissiontime > $updatefeaturetime?$form_id:''))."\r\n";
+                            echo "DESCRIPTION:".esc_html(wp_strip_all_tags($base_description))."\r\n";
+                            echo "LAST-MODIFIED:".esc_html($utc_stamp)."\r\n";
+                            echo "LOCATION:\r\n";
+                            echo "SEQUENCE:0\r\n";
+                            echo "STATUS:CONFIRMED\r\n";
+                            if ($settings->ical_organizer == '1')
+                                echo "ORGANIZER;CN=\"".esc_html($cp_appb_plugin->replace_tags($settings->ical_organizername, $data, false, $ct-1))."\":MAILTO:".esc_html(sanitize_email($cp_appb_plugin->replace_tags($settings->ical_organizeremail, $data, false, $ct-1)))."\r\n";
+                            echo "SUMMARY:".esc_html(wp_strip_all_tags($base_summary))."\r\n";
+                            echo "TRANSP:OPAQUE\r\n";
+                            echo "END:VEVENT\r\n";
                         }
                 }
 
-            echo 'END:VCALENDAR';
+            echo "END:VCALENDAR\r\n";
             exit ();
 		}
 
 
         function attach_ical_file( $attachments, $params, $form_id)
         {
-            global $wpdb, $cp_appb_plugin, $wp_filesystem;;
+            global $wpdb, $cp_appb_plugin, $wp_filesystem;
 
             $updatefeaturetime = strtotime('2019-03-05');
 
             $icalSettings = $wpdb->get_results(
-						$wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_icalexport WHERE formid=%d", $form_id ) 
+						$wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_icalexport WHERE formid=%d", $form_id )
 					);
 
             if ( empty( $icalSettings ) || ( $icalSettings[0]->attachical != '1' && $icalSettings[0]->attachical != '2' ) )
                 return $attachments;
 
+            $settings    = $icalSettings[0];
+            $server_name = isset($_SERVER["SERVER_NAME"]) ? sanitize_text_field(wp_unslash($_SERVER["SERVER_NAME"])) : 'localhost';
+
             $data = $params;
             $ct = 0;
             foreach($data["apps"] as $app)
+            {
+                $status_lower = isset($app["cancelled"]) ? strtolower(trim((string) $app["cancelled"])) : '';
                 if
                   (
-                   (strtolower($app["cancelled"]) != 'cancelled') &&
-                   (strtolower($app["cancelled"]) != 'Cancelled by customer') &&
-                   (strtolower($app["cancelled"]) != 'Rejected') &&
-                   ($icalSettings[0]->attachical != '2' || $app["cancelled"] == '' || strtolower($app["cancelled"]) == 'approved')
+                   $status_lower !== 'cancelled' &&
+                   $status_lower !== 'cancelled by customer' &&
+                   $status_lower !== 'rejected' &&
+                   ($settings->attachical != '2' || $status_lower === '' || $status_lower === 'approved')
                   )
                 {
                     $ct++;
-                    $time = explode("/", $app["slot"]);
-                    $datetime = $app["date"]." ".trim($time[0]);
-                    $duration = "+".$app["duration"]." minutes";
                     $submissiontime = time();
-                    if ( isset($icalSettings[0]->observe_day_light) && $icalSettings[0]->observe_day_light === 'true' )
-                    {
-                        $full_date = gmdate("Ymd",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify));
-                        $year = substr($full_date,0,4);
-                        if (strtoupper($icalSettings[0]->ical_daylight_zone) == 'AU')
-                        {
-                            $dst_start = strtotime('first Sunday GMT', strtotime("1 April $year GMT")); // First Sunday April
-                            $dst_stop = strtotime('first Sunday GMT', strtotime("1 October $year GMT")); // First Sunday September
-                        }
-                        else if (strtoupper($icalSettings[0]->ical_daylight_zone) == 'EUROPE')
-                        {
-                            $dst_start = strtotime('last Sunday GMT', strtotime("1 April $year GMT"));
-                            $dst_stop = strtotime('last Sunday GMT', strtotime("1 November $year GMT"));
-                        }
-                        else
-                        { // USA
-                            $dst_start = strtotime('first Sunday GMT', strtotime("1 April $year GMT"));
-                            $dst_stop = strtotime('last Sunday GMT', strtotime("1 November $year GMT"));
-                        }
-                        if ($full_date >= gmdate("Ymd",$dst_start) && $full_date < gmdate("Ymd",$dst_stop))
-                            $datetime = gmdate("Y-m-d H:i",strtotime($datetime." -1 hour")); // changed from -1 hour
-                    }
+                    $utc_stamp      = $this->format_utc_stamp($submissiontime);
+                    $event_times    = $this->build_ical_event_times($app["date"], $app["slot"], $app["duration"], $settings);
 
-                    $base_summary = $icalSettings[0]->base_summary;
-                    $base_description = $icalSettings[0]->base_description;
+                    $base_summary = $settings->base_summary;
+                    $base_description = $settings->base_description;
 
                     $base_summary = str_replace ('<%', '%', $base_summary);
                     $base_description = str_replace ('<%', '%', $base_description);
@@ -522,29 +706,29 @@ ahb_icalexp_checkorg();
                     $base_summary = str_replace("<br>",'\n',str_replace("<br />",'\n',str_replace("\r",'',str_replace("\n",'\n',$base_summary)) ));
                     $base_description = str_replace("<br>",'\n',str_replace("<br />",'\n',str_replace("\r",'',str_replace("\n",'\n',$base_description)) ));
 
-                    $buffer  = "BEGIN:VCALENDAR\n";
-                    $buffer .= "PRODID:-//CodePeople//Appointment Hour Booking for WordPress//EN\n";
-                    $buffer .= "VERSION:2.0\n";
-                    $buffer .= "X-MS-OLK-FORCEINSPECTOROPEN:TRUE\n";
+                    $buffer  = "BEGIN:VCALENDAR\r\n";
+                    $buffer .= "PRODID:-//CodePeople//Appointment Hour Booking for WordPress//EN\r\n";
+                    $buffer .= "VERSION:2.0\r\n";
+                    $buffer .= "X-MS-OLK-FORCEINSPECTOROPEN:TRUE\r\n";
 
-                    $buffer .= "BEGIN:VEVENT\n";
-                    $buffer .= "DTSTART".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify))."T".gmdate("His",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify))).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                    $buffer .= "DTEND".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify.$duration))."T".gmdate("His",strtotime($datetime.$icalSettings[0]->cal_time_zone_modify.$duration))).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                    $buffer .= "DTSTAMP".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",$submissiontime)."T".gmdate("His",$submissiontime)).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                    $buffer .= "UID:uid".esc_html($params["itemnumber"].'_'.$ct."@".sanitize_text_field(wp_unslash($_SERVER["SERVER_NAME"])).($submissiontime > $updatefeaturetime?$form_id:''))."\n";
-                    $buffer .= "DESCRIPTION:".wp_strip_all_tags($base_description)."\n";
-                    $buffer .= "LAST-MODIFIED".esc_html(($icalSettings[0]->cal_tzid != '' ? ';TZID='.$icalSettings[0]->cal_tzid : '').":".gmdate("Ymd",$submissiontime)."T".gmdate("His",$submissiontime)).($icalSettings[0]->cal_tzid != '' || $icalSettings[0]->ical_uselocal == '1'?'':'Z')."\n";
-                    $buffer .= "LOCATION:\n";
-                    $buffer .= "SEQUENCE:0\n";
-                    $buffer .= "STATUS:CONFIRMED\n";
-                    
-                    if ($icalSettings[0]->ical_organizer == '1')
-                        $buffer .= "ORGANIZER;CN=\"".esc_html($cp_appb_plugin->replace_tags($icalSettings[0]->ical_organizername, $data, false, $ct-1))."\":MAILTO:".sanitize_email($cp_appb_plugin->replace_tags($icalSettings[0]->ical_organizeremail, $data, false, $ct-1))."\r\n";
-                    $buffer .= "SUMMARY:".wp_strip_all_tags($base_summary)."\n";
-                    $buffer .= "TRANSP:OPAQUE\n";
-                    $buffer .= "END:VEVENT\n";
+                    $buffer .= "BEGIN:VEVENT\r\n";
+                    $buffer .= "DTSTART".esc_html($event_times['dtstart'])."\r\n";
+                    $buffer .= "DTEND".esc_html($event_times['dtend'])."\r\n";
+                    $buffer .= "DTSTAMP:".esc_html($utc_stamp)."\r\n";
+                    $buffer .= "UID:uid".esc_html($params["itemnumber"].'_'.$ct."@".$server_name.($submissiontime > $updatefeaturetime?$form_id:''))."\r\n";
+                    $buffer .= "DESCRIPTION:".wp_strip_all_tags($base_description)."\r\n";
+                    $buffer .= "LAST-MODIFIED:".esc_html($utc_stamp)."\r\n";
+                    $buffer .= "LOCATION:\r\n";
+                    $buffer .= "SEQUENCE:0\r\n";
+                    $buffer .= "STATUS:CONFIRMED\r\n";
 
-                    $buffer .= 'END:VCALENDAR';
+                    if ($settings->ical_organizer == '1')
+                        $buffer .= "ORGANIZER;CN=\"".esc_html($cp_appb_plugin->replace_tags($settings->ical_organizername, $data, false, $ct-1))."\":MAILTO:".sanitize_email($cp_appb_plugin->replace_tags($settings->ical_organizeremail, $data, false, $ct-1))."\r\n";
+                    $buffer .= "SUMMARY:".wp_strip_all_tags($base_summary)."\r\n";
+                    $buffer .= "TRANSP:OPAQUE\r\n";
+                    $buffer .= "END:VEVENT\r\n";
+
+                    $buffer .= "END:VCALENDAR\r\n";
 
                     if ( empty( $wp_filesystem ) ) {
                         require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -559,8 +743,8 @@ ahb_icalexp_checkorg();
                         $this->temp_files[] = $file_path;
                         $attachments[]      = $file_path;
                     }
-
                 }
+            }
 
             return $attachments;
         }
@@ -576,4 +760,3 @@ ahb_icalexp_checkorg();
 	global $cpappb_addons_objs_list;
 	$cpappb_addons_objs_list[ $cpappb_iCalExport_obj->get_addon_id() ] = $cpappb_iCalExport_obj;
 }
-

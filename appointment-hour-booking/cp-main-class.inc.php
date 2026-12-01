@@ -600,9 +600,27 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             if ($has_lang_file)
                 $js_dependencies[] = $this->prefix.'_language_file';
             
-            wp_enqueue_script( $this->prefix.'_validatejs'.$this->print_counter, $this->fixurl($this->get_site_url( false ),'cp_cpappb_resources=validatejs&cal='.$this->item.'&counter='.$this->print_counter),array('jquery'));
-            $js_dependencies[] = $this->prefix.'_validatejs'.$this->print_counter;
-            
+            $validatejs_url = $this->is_authorized_admin_booking()
+                ? add_query_arg(
+                    array(
+                        'cp_cpappb_resources' => 'validatejs',
+                        'cal'                 => intval( $this->item ),
+                        'counter'             => intval( $this->print_counter ),
+                    ),
+                    admin_url( 'admin.php' )
+                )
+                : $this->fixurl(
+                    $this->get_site_url( false ),
+                    'cp_cpappb_resources=validatejs&cal=' . intval( $this->item ) . '&counter=' . intval( $this->print_counter )
+                );
+
+            wp_enqueue_script(
+                $this->prefix . '_validatejs' . $this->print_counter,
+                $validatejs_url,
+                array( 'jquery' )
+            );
+            $js_dependencies[] = $this->prefix . '_validatejs' . $this->print_counter;
+                        
             
             if (defined("CP_AHB_DYNAMIC_LOADING"))
             {
@@ -1919,7 +1937,7 @@ public function render_form_admin( $atts ) {
 	     * Action called before insert the data into database.
 	     * To the function is passed an array with submitted data.
 	     */
-	    do_action( 'cpappb_process_data_before_insert', $params );
+        do_action_ref_array( 'cpappb_process_data_before_insert', array( &$params ) );
 
         if (!$founddata)
         {

@@ -4,7 +4,7 @@ Donate link: https://apphourbooking.dwbooster.com/download
 Tags: appointment booking,calendar,booking,appointment,schedule
 Requires at least: 5.3.0
 Tested up to: 7.1
-Stable tag: 1.6.11
+Stable tag: 1.6.12
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -915,12 +915,15 @@ Please note that the pro features aren't advertised as part of the free plugin i
 * Added GDPR & Privacy Controls tab: IP anonymization/suppression, automated data retention cleanup, cookie-less CAPTCHA mode, AI reply PII redaction, WordPress Data Export/Erasure & Privacy Guide integration, and one-click booking anonymization.
 
 = 1.6.10 =
-Better validation messages
+* Better validation messages
 
 = 1.6.11 =
-iCal Export bug fix
+* iCal Export bug fix
+
+= 1.6.12 =
+* iCal improvements and blocking times feature fix
 
 == Upgrade Notice ==
 
-= 1.6.11 =
-iCal Export bug fix
+= 1.6.12 =
+* iCal improvements and blocking times feature fix

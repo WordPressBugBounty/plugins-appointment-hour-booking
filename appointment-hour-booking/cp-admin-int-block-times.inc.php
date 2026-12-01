@@ -93,8 +93,8 @@ $nonce = wp_create_nonce( 'cpappb_actions_admin_block_times' );
 			<label><?php esc_html_e('Multiple - Block time range','appointment-hour-booking'); ?></label>
 		</div>
 	</div>
-
-    <div class="ahb-adintsection<?php if (!$opensecond) { ?> ahb-adintsection-active"<?php } ?> data-step="1">
+    
+    <div class="ahb-adintsection<?php if (!$opensecond) { ?> ahb-adintsection-active<?php } ?>" data-step="1">
        <div class="inside"> 
 	   
             <p><?php echo wp_kses( 
@@ -123,7 +123,7 @@ $nonce = wp_create_nonce( 'cpappb_actions_admin_block_times' );
      </div>
      
 
-    <div class="ahb-adintsection<?php if ($opensecond) { ?> ahb-adintsection-active"<?php } ?>" data-step="2">
+    <div class="ahb-adintsection<?php if ($opensecond) { ?> ahb-adintsection-active<?php } ?>" data-step="2">
       <div class="inside" id="fbuilder">   
 
         <p>
@@ -253,7 +253,9 @@ $nonce = wp_create_nonce( 'cpappb_actions_admin_block_times' );
 			$('.ahb-step[data-step="'+s+'"]').addClass('ahb-step-active');
 			$('.ahb-adintsection.ahb-adintsection-active').removeClass('ahb-adintsection-active');
 			$('.ahb-adintsection[data-step="'+s+'"]').addClass('ahb-adintsection-active');
-            $(window).scrollTop( $("#topadminsection").offset().top );
+            if ( $("#topadminsection").length ) {
+                $(window).scrollTop( $("#topadminsection").offset().top );
+            }
 		};
     var dates = [];
  	$("#ahb_bt_datepicker").datepicker({
