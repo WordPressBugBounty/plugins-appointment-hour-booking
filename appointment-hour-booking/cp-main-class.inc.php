@@ -2317,7 +2317,10 @@ public function render_form_admin( $atts ) {
         $start_min = ( $h1 * 60 ) + $m1;
         $end_min   = ( $h2 * 60 ) + $m2;
 
-        if ( $end_min === $start_min ) {
+        if ( 0 === $end_min && $start_min > 0 ) {
+            $h2      = 24;
+            $end_min = 1440;
+        } elseif ( $end_min === $start_min ) {
             if ( ! $allow_full_day ) {
                 return false;
             }
@@ -2571,7 +2574,7 @@ public function render_form_admin( $atts ) {
             $oh_start = ( intval( $rule->h1 ?? 0 ) * 60 ) + intval( $rule->m1 ?? 0 );
             $oh_end   = ( intval( $rule->h2 ?? 0 ) * 60 ) + intval( $rule->m2 ?? 0 );
 
-            if ( 0 === $oh_end && ( $oh_start > 0 || 1440 === $duration ) ) {
+            if ( 0 === $oh_end ) {
                 $oh_end = 1440;
             }
 
