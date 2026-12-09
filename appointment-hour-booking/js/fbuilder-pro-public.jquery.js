@@ -3,9 +3,13 @@
 	
 	$.fbuilder[ 'htmlEncode' ] = function(value)
 	{
-		value = $('<div/>').text(value).html()
-		value = value.replace( /&/g, '&amp;').replace(/"/g, "&quot;");
-		return value;
+		if (value === null || typeof value === 'undefined') return '';
+		return String(value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
 	};
 	$.fbuilder[ 'configValidate' ] = function(elem)
 	{
@@ -23,9 +27,88 @@
      		    });
 	};
 
-    $.fbuilder['htmlDecode']=function(value)
+    $.fbuilder['htmlDecode'] = function(value)
     {
-    	if(/&(?:#x[a-f0-9]+|#[0-9]+|[a-z0-9]+);?/ig.test(value))value=$('<div/>').html(value).text();return value;
+    	if (typeof value !== 'string') return '';
+    	if (/&(?:#x[a-f0-9]+|#[0-9]+|[a-z0-9]+);?/ig.test(value))
+    	{
+    		var doc = new DOMParser().parseFromString(value, 'text/html');
+    		return doc.body ? (doc.body.textContent || '') : '';
+    	}
+    	return value;
+    };
+
+    $.fbuilder['sanitizeUrl'] = function(url)
+    {
+    	url = $.trim(String(url || ''));
+    	if (!url || /[\u0000-\u001F\u007F]/.test(url)) return '';
+    	return /^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(url) ? url : '';
+    };
+
+    $.fbuilder['sanitizeHtml'] = function(html)
+    {
+    	if (typeof html !== 'string' || html === '') return '';
+    	var allowedTags = {
+    		A: ['href', 'title', 'target', 'style', 'class'],
+    		BR: [],
+    		EM: [],
+    		B: [],
+    		STRONG: [],
+    		IMG: ['src', 'width', 'height', 'border', 'style', 'class', 'alt']
+    	};
+    	var dropSubtreeTags = {
+    		SCRIPT: true, STYLE: true, IFRAME: true, OBJECT: true, EMBED: true,
+    		NOSCRIPT: true, TEMPLATE: true, SVG: true, MATH: true
+    	};
+    	var doc = new DOMParser().parseFromString(html, 'text/html');
+
+    	function cleanNode(node) {
+    		var out = document.createDocumentFragment();
+    		var children = node.childNodes;
+    		for (var c = 0; c < children.length; c++) {
+    			var child = children[c];
+    			if (child.nodeType === 3) {
+    				out.appendChild(document.createTextNode(child.nodeValue));
+    			} else if (child.nodeType === 1) {
+    				var tag = child.tagName.toUpperCase();
+    				if (dropSubtreeTags[tag]) {
+    					continue;
+    				}
+    				if (Object.prototype.hasOwnProperty.call(allowedTags, tag)) {
+    					var el = document.createElement(tag.toLowerCase());
+    					var attrs = allowedTags[tag];
+    					for (var a = 0; a < attrs.length; a++) {
+    						var attr = attrs[a];
+    						if (!child.hasAttribute(attr)) continue;
+    						var val = $.trim(child.getAttribute(attr) || '');
+    						if (attr === 'href' || attr === 'src') {
+    							val = $.fbuilder.sanitizeUrl(val);
+    							if (!val) continue;
+    						} else if (attr === 'target') {
+    							if (!/^(_blank|_self|_parent|_top)$/i.test(val)) continue;
+    						} else if (attr === 'width' || attr === 'height' || attr === 'border') {
+    							if (!/^[0-9]+(%|px|em|rem)?$/i.test(val)) continue;
+    						} else if (attr === 'class') {
+    							val = val.replace(/[^a-zA-Z0-9_\-\s]/g, '');
+    							if (!val) continue;
+    						} else if (attr === 'style') {
+    							if (/expression\s*\(|javascript\s*:|vbscript\s*:|url\s*\(|@import|-moz-binding|behavior\s*:/i.test(val)) continue;
+    						}
+    						el.setAttribute(attr, val);
+    					}
+    					el.appendChild(cleanNode(child));
+    					out.appendChild(el);
+    				} else {
+    					out.appendChild(cleanNode(child));
+    				}
+    			}
+    		}
+    		return out;
+    	}
+
+    	var wrapper = document.createElement('div');
+    	wrapper.appendChild(cleanNode(doc.body));
+    	return wrapper.innerHTML;
     };
 
 	$.fbuilder[ 'escape_symbol' ] = function( value ) // Escape the symbols used in regulars expressions
@@ -61,6 +144,15 @@
 						title:""
 					},options, true);
 				
+		var $container = $(this);
+		var $form = $container.closest('form.cpp_form');
+		if (!$form.length)
+			$form = $container.closest('form');
+		if (!$form.length)
+			$form = $('form.cpp_form[id="cp_appbooking_pform' + opt.identifier + '"]').first();
+		if (!$form.length)
+			$form = $('form[id="cp_appbooking_pform' + opt.identifier + '"]').first();
+
 		opt.messages = $.extend({
 					previous: "Previous",
 					next: "Next",
@@ -86,31 +178,40 @@
 		var items = [];
 		var reloadItemsPublic = function() 
 			{
-				$("#fieldlist"+opt.identifier).closest( 'form' ).addClass( theForm.formtemplate );
-                $("#fieldlist"+opt.identifier).html("").addClass(theForm.formlayout);
-				$("#formheader"+opt.identifier).html(theForm.show());
+				var $scope = $form.length ? $form : $container;
+				var $fieldlist = $scope.find("#fieldlist" + opt.identifier).first();
+				var $formheader = $scope.find("#formheader" + opt.identifier).first();
+				var $cpcaptchalayer = $scope.find("#cpcaptchalayer" + opt.identifier).first();
+				var $cp_subbtn = $scope.find("#cp_subbtn" + opt.identifier).first();
+				var $fbuilderBox = $scope.find("#fbuilder" + opt.identifier).first();
+				if (!$fbuilderBox.length) $fbuilderBox = $container;
+
+				$fieldlist.closest( 'form' ).addClass( theForm.formtemplate );
+                $fieldlist.html("").addClass(theForm.formlayout);
+				$formheader.html(theForm.show());
 
 				var page = 0;
-				$("#fieldlist"+opt.identifier).append('<div class="pb'+page+' pbreak" page="'+page+'"></div>');
+				$fieldlist.append('<div class="pb'+page+' pbreak" page="'+page+'"></div>');
 				for (var i=0;i<items.length;i++)
 				{
 					items[i].index = i;
 					if (items[i].ftype=="fPageBreak")
 					{
 						page++;
-						$("#fieldlist"+opt.identifier).append('<div class="pb'+page+' pbreak" page="'+page+'"></div>');
+						$fieldlist.append('<div class="pb'+page+' pbreak" page="'+page+'"></div>');
 					}
 					else
 					{
-						$("#fieldlist"+opt.identifier+" .pb"+page).append(items[i].show());
+						var $curPage = $fieldlist.find(".pb" + page);
+						$curPage.append(items[i].show());
 						if (items[i].predefinedClick)
 						{
-                            $("#fieldlist"+opt.identifier+" .pb"+page).find("#"+items[i].name).attr("placeholder",items[i].predefined);
-                            $("#fieldlist"+opt.identifier+" .pb"+page).find("#"+items[i].name).attr("value","");
+                            $curPage.find('[id="' + items[i].name + '"]').attr("placeholder",items[i].predefined);
+                            $curPage.find('[id="' + items[i].name + '"]').attr("value","");
                         }
 						if (items[i].userhelpTooltip)
 						{
-							var uh = $("#fieldlist"+opt.identifier+" .pb"+page).find("#"+items[i].name).closest(".fields");
+							var uh = $curPage.find('[id="' + items[i].name + '"]').closest(".fields");
 							uh.find(".uh").css("display","none");
 							if (uh.find(".uh").text()!="")
 							{
@@ -123,45 +224,43 @@
 				if (page>0)
 				{
                 
-					$("#fieldlist"+opt.identifier+" .pb"+page).addClass("pbEnd");
-					$("#fieldlist"+opt.identifier+" .pbreak").each(function(index) {
+					$fieldlist.find(".pb" + page).addClass("pbEnd");
+					$fieldlist.find(".pbreak").each(function(index) {
 						var code = $(this).html();
 						var bSubmit = '';
 						
 						if (index == page)
 						{
 
-							if ( $( "#cpcaptchalayer"+opt.identifier ).length && !/^\s*$/.test( $( "#cpcaptchalayer"+opt.identifier ).html() ) )
+							if ( $cpcaptchalayer.length && !/^\s*$/.test( $cpcaptchalayer.html() ) )
 							{
-								code += '<div class="captcha">'+$("#cpcaptchalayer"+opt.identifier).html()+'</div><div class="clearer"></div>';
-								$("#cpcaptchalayer"+opt.identifier).html("");
+								code += '<div class="captcha">'+$cpcaptchalayer.html()+'</div><div class="clearer"></div>';
+								$cpcaptchalayer.html("");
 							}
-							if ($("#cp_subbtn"+opt.identifier).html())
+							if ($cp_subbtn.html())
 							{
-								bSubmit = '<button type="button" class="pbSubmit">'+$("#cp_subbtn"+opt.identifier).html()+'</button>';
+								bSubmit = '<button type="button" class="pbSubmit">'+$cp_subbtn.html()+'</button>';
 							}	
 						}
-						$(this).html('<fieldset><legend>'+opt.messages.pageof.replace( /\{\s*\d+\s*\}/, (index+1) ).replace( /\{\s*\d+\s*\}/, (page+1) )+'</legend>'+code+'<div class="pbPrevious">'+opt.messages.previous+'</div><div class="pbNext">'+opt.messages.next+'</div>'+bSubmit+'<div class="clearer"></div></fieldset>');
+						$(this).html('<fieldset><legend>'+$.fbuilder.htmlEncode(opt.messages.pageof.replace( /\{\s*\d+\s*\}/, (index+1) ).replace( /\{\s*\d+\s*\}/, (page+1) ))+'</legend>'+code+'<div class="pbPrevious">'+$.fbuilder.htmlEncode(opt.messages.previous)+'</div><div class="pbNext">'+$.fbuilder.htmlEncode(opt.messages.next)+'</div>'+bSubmit+'<div class="clearer"></div></fieldset>');
 					});
-					$( '#fieldlist'+opt.identifier).find(".pbPrevious,.pbNext").bind("click", { 'identifier' : opt.identifier }, function( evt ) {
-					    var identifier = evt.data.identifier;
-					    function focusTop(){try {$('html, body').animate({scrollTop: $("#fieldlist"+identifier+" .pb"+page).find("fieldset").offset().top}, 100);}catch(e){}}
+					$fieldlist.find(".pbPrevious,.pbNext").bind("click", { 'identifier' : opt.identifier }, function( evt ) {
+					    var page = parseInt($(this).parents(".pbreak").attr("page"));
+					    function focusTop(){try {$('html, body').animate({scrollTop: $fieldlist.find(".pb"+page).find("fieldset").offset().top}, 100);}catch(e){}}
 						if (  ($(this).hasClass("pbPrevious")) || (($(this).hasClass("pbNext")) && $(this).parents("form").valid())  )
 						{
-							var page = parseInt($(this).parents(".pbreak").attr("page"));
-							
 							(($(this).hasClass("pbPrevious"))?page--:page++);
-							$("#fieldlist"+identifier+" .pbreak").css("display","none");
-							$("#fieldlist"+identifier+" .pbreak").find(".field").addClass("ignorepb");
+							$fieldlist.find(".pbreak").css("display","none");
+							$fieldlist.find(".pbreak").find(".field").addClass("ignorepb");
 
-							$("#fieldlist"+identifier+" .pb"+page).css("display","block");
-							$("#fieldlist"+identifier+" .pb"+page).find(".field").removeClass("ignorepb");
-							if ($("#fieldlist"+identifier+" .pb"+page).find(".field").length>0)
+							$fieldlist.find(".pb"+page).css("display","block");
+							$fieldlist.find(".pb"+page).find(".field").removeClass("ignorepb");
+							if ($fieldlist.find(".pb"+page).find(".field").length>0)
 							{
 								try 
 								{
-								    if ($("#fieldlist"+identifier+" .pb"+page).find(".field").is(":visible"))
-									    $("#fieldlist"+identifier+" .pb"+page).find(".field")[0].focus();
+								    if ($fieldlist.find(".pb"+page).find(".field").is(":visible"))
+									    $fieldlist.find(".pb"+page).find(".field")[0].focus();
 									else
 									    focusTop();    
 									
@@ -180,23 +279,23 @@
                 }
 				else
 				{
-					if ( $( "#cpcaptchalayer"+opt.identifier ).length && !/^\s*$/.test( $( "#cpcaptchalayer"+opt.identifier ).html() ) )
+					if ( $cpcaptchalayer.length && !/^\s*$/.test( $cpcaptchalayer.html() ) )
 					{
-						$("#fieldlist"+opt.identifier+" .pb"+page).append('<div class="captcha">'+$("#cpcaptchalayer"+opt.identifier).html()+'</div>');
-						$("#cpcaptchalayer"+opt.identifier).html("");
+						$fieldlist.find(".pb" + page).append('<div class="captcha">'+$cpcaptchalayer.html()+'</div>');
+						$cpcaptchalayer.html("");
 					}
-					if ($("#cp_subbtn"+opt.identifier).html())
+					if ($cp_subbtn.html())
 					{
-						$("#fieldlist"+opt.identifier+" .pb"+page).append('<button type="button" class="pbSubmit">'+$("#cp_subbtn"+opt.identifier).html()+'</button>');
+						$fieldlist.find(".pb" + page).append('<button type="button" class="pbSubmit">'+$cp_subbtn.html()+'</button>');
 					}	
 				}
 							
                 // Set Captcha Event
-				$( document ).on( 'click', '#fbuilder .captcha img', function(){ var e = $( this ); e.attr( 'src', e.attr( 'src' ).replace( /&\d+$/, '' ) + '&' + Math.floor( Math.random()*1000 ) ); } );
+				$scope.off( 'click.ahbCaptcha' ).on( 'click.ahbCaptcha', '.captcha img', function(){ var e = $( this ); e.attr( 'src', e.attr( 'src' ).replace( /&\d+$/, '' ) + '&' + Math.floor( Math.random()*1000 ) ); } );
                 
-				$( document ).on("click","#fieldlist"+opt.identifier+" .pbSubmit", function( evt ) 
+				$scope.off( 'click.ahbSubmit' ).on( 'click.ahbSubmit', '.pbSubmit', function( evt ) 
 				{
-				    $("#fieldlist"+opt.identifier+" .pbSubmit").closest("form").submit();
+				    $(this).closest("form").submit();
 				});
 
 				if (i>0)
@@ -214,7 +313,7 @@
 						}	
 					);
 					
-					$( '#fieldlist'+opt.identifier).find(".depItemSel,.depItem").bind("change", { 'identifier' : opt.identifier }, function( evt ) 
+					$fieldlist.find(".depItemSel,.depItem").bind("change", { 'identifier' : opt.identifier }, function( evt ) 
 						{
 							$.fbuilder.showHideDep(
 								{
@@ -225,13 +324,13 @@
 						});
 					try 
 					{
-						$( "#fbuilder"+opt.identifier ).tooltip({show: false,hide:false,tooltipClass:"uh-tooltip",position: { my: "left top", at: "left bottom+5", collision: "none"  },items: "[uh]",content: function (){return $(this).attr("uh");} });
+						$fbuilderBox.tooltip({show: false,hide:false,tooltipClass:"uh-tooltip",position: { my: "left top", at: "left bottom+5", collision: "none"  },items: "[uh]",content: function (){return $.fbuilder.htmlEncode($(this).attr("uh"));} });
 					} catch(e){}
                 }
-                $("#fieldlist"+opt.identifier+" .pbreak:not(.pb0)").find(".field").addClass("ignorepb");
+                $fieldlist.find(".pbreak:not(.pb0)").find(".field").addClass("ignorepb");
                 if ( theForm.autofocus)
                 {
-                    var ff  = $("#fieldlist"+opt.identifier+" .pbreak.pb0").find(":focusable:first");
+                    var ff  = $fieldlist.find(".pbreak.pb0").find(":focusable:first");
 				    if( ff &&
 				    	ff.attr('type') != 'radio' &&
 				    	ff.attr('type') != 'checkbox' &&
@@ -251,7 +350,7 @@
                 autocomplete:1,
                 autofocus:false,
 				show:function(){
-                     return '<div class="fform" id="field">'+(this.title!=''?'<h1>'+this.title+'</h1>':'')+(this.description!=''?'<span>'+this.description+'</span>':'')+'</div>';
+                     return '<div class="fform" id="field">'+(this.title!=''?'<h1>'+$.fbuilder.sanitizeHtml(this.title)+'</h1>':'')+(this.description!=''?'<span>'+$.fbuilder.sanitizeHtml(this.description)+'</span>':'')+'</div>';
 				},
                 after_show:function( id ){
                     $( '#cp_calculatedfieldsf_pform'+id ).attr( 'data-evalequations', this.evalequations ).attr( 'autocomplete', ( ( this.autocomplete ) ? 'on' : 'off' ) );
@@ -283,15 +382,32 @@
                     var $iframe = jQuery('iframe[name="editor-canvas"]');
                     var $context = $iframe.length ? $iframe.contents() : jQuery(document);
                     
-                    // 2. Search for the element specifically within that context
-                    e = jQuery("#" + f, $context);
+                    // 2. Scope lookup strictly to the plugin's own rendered <form> and its hidden <input>
+                    var $targetForm = $form.length
+                        ? $form
+                        : jQuery('form.cpp_form[id="cp_appbooking_pform' + opt.identifier + '"]', $context).first();
+                    if (!$targetForm.length) {
+                        $targetForm = jQuery('form[id="cp_appbooking_pform' + opt.identifier + '"]', $context).first();
+                    }
+                    if ($targetForm.length) {
+                        e = $targetForm.children('input[type="hidden"]').filter(function() {
+                            return this.name === f;
+                        }).first();
+                        if (!e.length) {
+                            e = $targetForm.find('input[type="hidden"]').filter(function() {
+                                return this.name === f;
+                            }).first();
+                        }
+                    } else {
+                        e = jQuery();
+                    }
                     
                     try {
                         // 3. Extract the value and ensure it is not undefined/empty before parsing
                         var formVal = e.val();
                         
                         if (formVal) {
-                            this.formId = e.parents("form").attr("id");
+                            this.formId = $targetForm.attr("id");
                             d = jQuery.parseJSON(formVal);
                             
                             if (d && 2 == d.length) {
@@ -299,8 +415,8 @@
                                 const allowedTypes = ["ftext", "fnumber", "femail", "fdate", "ftextarea", "fcheck","fradio", "fdropdown", "ffile", "fpassword", "fPhone","fCommentArea", "fSectionBreak", "fPageBreak","fapp","facceptance"]; 
                                 
                                 for(var i = 0; i < d[0].length; i++) {
-                                    if (allowedTypes.includes(d[0][i].ftype)) {
-                                        var obj = eval("new jQuery.fbuilder.controls['" + d[0][i].ftype + "']();");
+                                    if (allowedTypes.includes(d[0][i].ftype) && typeof jQuery.fbuilder.controls[d[0][i].ftype] === 'function') {
+                                        var obj = new jQuery.fbuilder.controls[d[0][i].ftype]();
                                         obj = jQuery.extend(!0, {}, obj, d[0][i]);
                                         obj.name = obj.name + opt.identifier;
                                         obj.form_identifier = opt.identifier;

@@ -13,20 +13,22 @@
 				{
 					var me = this,
 						dlg = '',
-						label = me.title;
+						safeTitle = $.fbuilder.sanitizeHtml(me.title),
+						safeUrl = $.fbuilder.sanitizeUrl(me.url),
+						label = safeTitle;
 
-					if(!/^\s*$/.test(me.url))
+					if (safeUrl !== '')
 					{
-						label = '<a href="'+$.fbuilder.htmlEncode($.trim(me.url))+'" target="_blank">'+label+'</a>';
+						label = '<a href="'+$.fbuilder.htmlEncode(safeUrl)+'" target="_blank" rel="noopener noreferrer">'+safeTitle+'</a>';
 					}
-					else if(!/^\s*$/.test(me.message))
+					else if (!/^\s*$/.test(me.message))
 					{
-						label = '<a href="javascript:void(0);" class="cff-open-dlg">'+label+'</a>';
-						dlg += '<div class="cff-dialog hide"><span class="cff-close-dlg"></span><div class="cff-dialog-content">'+me.message+'</div></div>'
+						label = '<a href="javascript:void(0);" class="cff-open-dlg">'+safeTitle+'</a>';
+						dlg += '<div class="cff-dialog hide"><span class="cff-close-dlg"></span><div class="cff-dialog-content">'+$.fbuilder.sanitizeHtml(me.message)+'</div></div>';
 					}
-					return '<div class="fields '+$.fbuilder.htmlEncode(me.csslayout)+' cff-checkbox-field" id="field'+me.form_identifier+'-'+me.index+'"><div class="dfield">'+
+					return '<div class="fields '+$.fbuilder.htmlEncode(me.csslayout)+' cff-checkbox-field" id="field'+$.fbuilder.htmlEncode(me.form_identifier)+'-'+parseInt(me.index, 10)+'"><div class="dfield">'+
 					'<div class="one_column"><label><input name="'+$.fbuilder.htmlEncode(me.name)+'" id="'+$.fbuilder.htmlEncode(me.name)+'" class="field required" value="'+$.fbuilder.htmlEncode(me.value)+'" vt="'+$.fbuilder.htmlEncode((/^\s*$/.test(me.value)) ? me.title : me.value)+'" type="checkbox" /> <span>'+
-					$.fbuilder.htmlDecode( label )+''+((me.required)?'<span class="r">*</span>':'')+
+					label+((me.required)?'<span class="r">*</span>':'')+
 					'</span></label></div>'+
 					dlg+
 					'</div><div class="clearer"></div></div>';

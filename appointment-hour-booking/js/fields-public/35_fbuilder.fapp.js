@@ -13,7 +13,9 @@ $.fbuilder[ 'nDate' ] = function()
 };
 $.fbuilder[ 'strip_tags' ] = function(str)
 {
-	return $('<div>').html(str).text();
+	if (typeof str !== 'string' || str === '') return '';
+	var doc = new DOMParser().parseFromString(str, 'text/html');
+	return doc.body ? (doc.body.textContent || '') : '';
 };
 $.fbuilder[ 'calculateTimeZoneDifferenceIntl' ] = function(dateTime, timeZone1, timeZone2)
 {
@@ -195,7 +197,7 @@ $.extend(
         },
 		show:function()
 		{
-		    return '<div class="fields '+$.fbuilder.htmlEncode(this.csslayout)+'" id="field'+this.form_identifier+'-'+this.index+'"><label for="'+$.fbuilder.htmlEncode(this.name)+'">'+this.title+''+((this.required)?"<span class='r'>*</span>":"")+'</label><div class="dfield fapp"><input class="field avoid_overlapping_before '+((this.required)?" required":"")+'" id="'+$.fbuilder.htmlEncode(this.name)+'" name="'+$.fbuilder.htmlEncode(this.name)+'" type="hidden" value="" summary="usedSlots"/><input id="'+$.fbuilder.htmlEncode(this.name)+'_services" name="'+$.fbuilder.htmlEncode(this.name)+'_services" type="hidden" value="0"/><input id="'+$.fbuilder.htmlEncode(this.name)+'_capacity" name="'+$.fbuilder.htmlEncode(this.name)+'_capacity" type="hidden" value="0"/><input class="" id="tcost'+$.fbuilder.htmlEncode(this.name)+'" name="tcost'+$.fbuilder.htmlEncode(this.name)+'" type="hidden" value=""/><div class="fieldCalendarService fieldCalendarService'+$.fbuilder.htmlEncode(this.name)+'"></div><div class="fieldCalendar fieldCalendar'+$.fbuilder.htmlEncode(this.name)+'"></div><div class="slotsCalendar slotsCalendar'+$.fbuilder.htmlEncode(this.name)+'"></div><div class="usedSlots usedSlots'+$.fbuilder.htmlEncode(this.name)+'"></div><span class="uh">'+this.userhelp+'</span></div><div class="clearer"></div></div>';
+		    return '<div class="fields '+$.fbuilder.htmlEncode(this.csslayout)+'" id="field'+$.fbuilder.htmlEncode(this.form_identifier)+'-'+parseInt(this.index, 10)+'"><label for="'+$.fbuilder.htmlEncode(this.name)+'">'+$.fbuilder.sanitizeHtml(this.title)+''+((this.required)?"<span class='r'>*</span>":"")+'</label><div class="dfield fapp"><input class="field avoid_overlapping_before '+((this.required)?" required":"")+'" id="'+$.fbuilder.htmlEncode(this.name)+'" name="'+$.fbuilder.htmlEncode(this.name)+'" type="hidden" value="" summary="usedSlots"/><input id="'+$.fbuilder.htmlEncode(this.name)+'_services" name="'+$.fbuilder.htmlEncode(this.name)+'_services" type="hidden" value="0"/><input id="'+$.fbuilder.htmlEncode(this.name)+'_capacity" name="'+$.fbuilder.htmlEncode(this.name)+'_capacity" type="hidden" value="0"/><input class="" id="tcost'+$.fbuilder.htmlEncode(this.name)+'" name="tcost'+$.fbuilder.htmlEncode(this.name)+'" type="hidden" value=""/><div class="fieldCalendarService fieldCalendarService'+$.fbuilder.htmlEncode(this.name)+'"></div><div class="fieldCalendar fieldCalendar'+$.fbuilder.htmlEncode(this.name)+'"></div><div class="slotsCalendar slotsCalendar'+$.fbuilder.htmlEncode(this.name)+'"></div><div class="usedSlots usedSlots'+$.fbuilder.htmlEncode(this.name)+'"></div><span class="uh">'+$.fbuilder.sanitizeHtml(this.userhelp)+'</span></div><div class="clearer"></div></div>';
 		},
 		tzf: function(d)
 		{
@@ -557,7 +559,7 @@ $.extend(
 		            else if (obj.st+tz>24*60)    
 		                d.setDate(d.getDate() + 1);
 		        }   
-		        str += "<span class=\"d\">"+$.datepicker.formatDate(me.dateFormat, d)+"</span> ";
+		        str += "<span class=\"d\">"+$.fbuilder.htmlEncode($.datepicker.formatDate(me.dateFormat, d))+"</span> ";
 		    }
 		    str += (showdate?"<span class=\"t\">":"");
 		    str += me.formattime(obj.st+tz,me.militaryTime)+(me.showEndTime?("-"+me.formattime(obj.et+tz,me.militaryTime)):"");
@@ -599,8 +601,13 @@ $.extend(
 		    	                    v = true;
 		    	                if (v)
 		    	                {
-		    	                    if (compactUsedSlots[i].quantity>=capacity_service || compactUsedSlots[i].currentSelection)
-		    	                        compactUsedSlots[i].html = '<div s="'+s+'" h1="'+compactUsedSlots[i].h1+'" m1="'+compactUsedSlots[i].m1+'" h2="'+compactUsedSlots[i].h2+'" m2="'+compactUsedSlots[i].m2+'" style="'+(!me.usedSlotsCheckbox?"display:none":"")+'" class="htmlUsed  '+((typeof compactUsedSlots[i].s !== 'undefined')?compactUsedSlots[i].s.replace(/ /g,"").toLowerCase()+" old":" choosen")+'"><a '+((typeof compactUsedSlots[i].e !== 'undefined')?"title=\""+compactUsedSlots[i].e+"\"":"")+'>'+me.formatString(compactUsedSlots[i],false,me.tzf(d))+'</a>'+((typeof compactUsedSlots[i].e !== 'undefined')?"<div class=\"ahbmoreinfo\">"+compactUsedSlots[i].e+"</div>":"")+'</div>';
+		    	                    if (compactUsedSlots[i].quantity>=capacity_service || compactUsedSlots[i].currentSelection) {
+		    	                        var safeSlotClass = (typeof compactUsedSlots[i].s !== 'undefined') ? String(compactUsedSlots[i].s).replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase()+" old" : " choosen";
+		    	                        var hasSlotInfo = (typeof compactUsedSlots[i].e !== 'undefined');
+		    	                        var safeSlotTitle = hasSlotInfo ? 'title="'+$.fbuilder.htmlEncode($.fbuilder.strip_tags(String(compactUsedSlots[i].e)))+'"' : '';
+		    	                        var safeSlotInfo = hasSlotInfo ? '<div class="ahbmoreinfo">'+$.fbuilder.sanitizeHtml(String(compactUsedSlots[i].e))+'</div>' : '';
+		    	                        compactUsedSlots[i].html = '<div s="'+s+'" h1="'+compactUsedSlots[i].h1+'" m1="'+compactUsedSlots[i].m1+'" h2="'+compactUsedSlots[i].h2+'" m2="'+compactUsedSlots[i].m2+'" style="'+(!me.usedSlotsCheckbox?"display:none":"")+'" class="htmlUsed  '+safeSlotClass+'"><a '+safeSlotTitle+'>'+me.formatString(compactUsedSlots[i],false,me.tzf(d))+'</a>'+safeSlotInfo+'</div>';
+		    	                    }
 		    	                    compactUsedSlots[i].availableslot = false;
 		    	                    htmlSlots[htmlSlots.length] = compactUsedSlots[i];
 		    	                }       
@@ -939,7 +946,7 @@ $.extend(
                         else
                         {
                             e.datepicker("setDate", me.getMinDate);
-                            s.html("<div class=\"slots\">"+cp_hourbk_nomore_label+"</div>");                           
+                            s.html("<div class=\"slots\">"+$.fbuilder.htmlEncode(cp_hourbk_nomore_label)+"</div>");                           
                         }
                         return;
 		    		}
@@ -970,16 +977,16 @@ $.extend(
 			            {    
 			                str_s = getStrSlots(me.availableSlotsByService[d][i],d,i);
 			                if (str_s!="")
-			                    str += '<div class="service service'+i+'"><div class="service_title">'+me.services[i].name+'</div>'+str_s+'</div>';
+			                    str += '<div class="service service'+i+'"><div class="service_title">'+$.fbuilder.sanitizeHtml(me.services[i].name)+'</div>'+str_s+'</div>';
 			            }    
 			        } 
-		  			if (str=="") str = cp_hourbk_nomore_label;
+		  			if (str=="") str = $.fbuilder.htmlEncode(cp_hourbk_nomore_label);
 		  			var before = "";
 		  			if (s.find(".slots").length>0)
 		  			{
 		  			    before = s.find(".slots").attr("d");
 		  			}  
-		  			s.html("<div class=\"slots\" d=\""+d+"\"><span>"+$.datepicker.formatDate(me.dateFormat, $.datepicker.parseDate("yy-mm-dd", d))+"</span><br />"+str+"</div>");
+		  			s.html("<div class=\"slots\" d=\""+$.fbuilder.htmlEncode(d)+"\"><span>"+$.fbuilder.htmlEncode($.datepicker.formatDate(me.dateFormat, $.datepicker.parseDate("yy-mm-dd", d)))+"</span><br />"+str+"</div>");
 		  			if (before!="" && before!=d)
 		  			{
 		  			    s.find(".slots span:first").hide().show(200);
@@ -992,7 +999,7 @@ $.extend(
 		  			for (var i=0;i<me.allUsedSlots.length;i++)
 		  			{
 		  			    total += me.allUsedSlots[i].price;		  			    
-		  			    str1 += "<div class=\"ahb_list\" d=\""+me.allUsedSlots[i].d+"\" quantity=\""+me.allUsedSlots[i].quantity+"\" s=\""+me.allUsedSlots[i].serviceindex+"\" h1=\""+me.allUsedSlots[i].h1+"\" m1=\""+me.allUsedSlots[i].m1+"\" h2=\""+me.allUsedSlots[i].h2+"\" m2=\""+me.allUsedSlots[i].m2+"\" ><span class=\"ahb_list_time\">"+me.formatString(me.allUsedSlots[i],true,me.tzf(d))+"</span><span class=\"ahb_list_service\">"+me.services[me.allUsedSlots[i].serviceindex].name+"</span><span class=\"ahb_list_quantity ahb_list_quantity"+me.allUsedSlots[i].quantity+"\">("+me.allUsedSlots[i].quantity+")</span><a href=\"\" class=\"cancel\" d=\""+d+"\" i=\""+j+"\" iall=\""+i+"\">["+(cp_hourbk_cancel_label?cp_hourbk_cancel_label:'cancel')+"]</a>"+(((typeof cp_hourbk_repeat !== 'undefined'))?showrepeat(me,i):"")+"</div>";
+		  			    str1 += "<div class=\"ahb_list\" d=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].d)+"\" quantity=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].quantity)+"\" s=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].serviceindex)+"\" h1=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].h1)+"\" m1=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].m1)+"\" h2=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].h2)+"\" m2=\""+$.fbuilder.htmlEncode(me.allUsedSlots[i].m2)+"\" ><span class=\"ahb_list_time\">"+me.formatString(me.allUsedSlots[i],true,me.tzf(d))+"</span><span class=\"ahb_list_service\">"+$.fbuilder.sanitizeHtml(me.services[me.allUsedSlots[i].serviceindex].name)+"</span><span class=\"ahb_list_quantity ahb_list_quantity"+$.fbuilder.htmlEncode(me.allUsedSlots[i].quantity)+"\">("+$.fbuilder.htmlEncode(me.allUsedSlots[i].quantity)+")</span><a href=\"\" class=\"cancel\" d=\""+$.fbuilder.htmlEncode(d)+"\" i=\""+j+"\" iall=\""+i+"\">["+$.fbuilder.htmlEncode(cp_hourbk_cancel_label?cp_hourbk_cancel_label:'cancel')+"]</a>"+(((typeof cp_hourbk_repeat !== 'undefined'))?showrepeat(me,i):"")+"</div>";
 		  			    str2 += ((str2=="")?"":";")+me.allUsedSlots[i].d+" "+me.formattime(me.allUsedSlots[i].h1*60+me.allUsedSlots[i].m1*1,2)+"/"+me.formattime(me.allUsedSlots[i].h2*60+me.allUsedSlots[i].m2*1,2)+" "+me.allUsedSlots[i].serviceindex+" "+me.allUsedSlots[i].quantity;
 		  			    if (me.allUsedSlots[i].d==d)
 		  			      j++;
@@ -1002,7 +1009,7 @@ $.extend(
 		  			total = total*(1+me.percent/100);
 				    total = total.toFixed(2);
 		  			if (me.showTotalCost && (str1!=""))
-		  			    str1 += '<div class="totalCost"><span>'+cp_hourbk_cost_label+'</span><span class="n"> '+me.showTotalCostFormat.replace("{0}", total)+'</span></div>';
+		  			    str1 += '<div class="totalCost"><span>'+$.fbuilder.htmlEncode(cp_hourbk_cost_label)+'</span><span class="n"> '+$.fbuilder.htmlEncode(me.showTotalCostFormat.replace("{0}", total))+'</span></div>';
 		  			$( '.usedSlots'+me.name ).html(str1);	
 		  			$( '#field' + me.form_identifier + '-' + me.index + ' #'+me.name ).val(str2);		  		    
 		  			$( '#field' + me.form_identifier + '-' + me.index + ' #tcost'+me.name ).val(total);
@@ -1202,16 +1209,16 @@ $.extend(
 		  	var capacity = 1;    
 		  	for (var i=0;i<me.services.length;i++)
 		  	{    
-		  	    str += '<option value="'+me.services[i].duration+'">'+me.services[i].name+'</option>';
+		  	    str += '<option value="'+$.fbuilder.htmlEncode(me.services[i].duration)+'">'+$.fbuilder.htmlEncode($.fbuilder.strip_tags(me.services[i].name))+'</option>';
 		  	    if (capacity<me.getCapacity(i))
 		  	        capacity = me.getCapacity(i);
 		  	}
 		  	if (me.emptySelectCheckbox) 
-			    str = '<option value="">'+ $.fbuilder.strip_tags(me.emptySelect) +'</option>'+ str ;
+			    str = '<option value="">'+ $.fbuilder.htmlEncode($.fbuilder.strip_tags(me.emptySelect)) +'</option>'+ str ;
 		  	var str2 = "";    
 		  	for (var i=(me.showQuantity && me.quantityMin<=me.getCapacity(0)?me.quantityMin:1);i<=me.getCapacity(0);i++)
 		  	    str2 += '<option value="'+i+'">'+i+'</option>';
-		  	d.html('<select class="ahbfield_service">'+str+'</select><div class="ahbfield_quantity_div" '+((!me.showQuantity)?"style='display:none'":"")+'><label class="ahbfield_quantity_label">'+((typeof cp_hourbk_quantity_label !== 'undefined')?cp_hourbk_quantity_label:'Quantity')+'</label><br /><select class="ahbfield_quantity validQuantity" autocomplete="off">'+str2+'</select></div>');
+		  	d.html('<select class="ahbfield_service">'+str+'</select><div class="ahbfield_quantity_div" '+((!me.showQuantity)?"style='display:none'":"")+'><label class="ahbfield_quantity_label">'+$.fbuilder.htmlEncode((typeof cp_hourbk_quantity_label !== 'undefined')?cp_hourbk_quantity_label:'Quantity')+'</label><br /><select class="ahbfield_quantity validQuantity" autocomplete="off">'+str2+'</select></div>');
 		  	me.service_selected = me.normalizeSelectIndex($(".fieldCalendarService"+me.name+" select.ahbfield_service option:selected").index());
 		  	me.quantity_selected = parseFloat($(".fieldCalendarService"+me.name+" select.ahbfield_quantity option:selected").val());
 		  	me.duration = parseFloat(me.services[me.service_selected].duration);		  	
@@ -1557,7 +1564,7 @@ $.extend(
 				    var total = me.sub_cost + me.extras;
 				    total = total*(1+me.percent/100);
 				    total = total.toFixed(2);
-				    $( '#field' + me.form_identifier + '-' + me.index ).find(".totalCost .n").html(" " +me.showTotalCostFormat.replace("{0}",total));
+				    $( '#field' + me.form_identifier + '-' + me.index ).find(".totalCost .n").text(" " +me.showTotalCostFormat.replace("{0}",total));
 				    $( '#field' + me.form_identifier + '-' + me.index + ' #tcost'+me.name ).val(total);
 				    me.changeAutomatic = true;
 				    $( '#field' + me.form_identifier + '-' + me.index + ' #'+me.name ).change();
@@ -1648,7 +1655,7 @@ $.extend(
                                     {
                                         overlapping = true;
                                         if (msg == "") msg = "<div class=\"ahb_overlapping_detail\"><div class=\"ahb_overlapping_title\">Affected times:</div>";
-                                        msg += "<div><span class=\"ahb_list_time\">"+me.formatString(me.allUsedSlots[i],true,me.tzf(d))+"</span><span class=\"ahb_list_service\">"+me.services[me.allUsedSlots[i].serviceindex].name+"</span></div>";
+                                        msg += "<div><span class=\"ahb_list_time\">"+me.formatString(me.allUsedSlots[i],true,me.tzf(d))+"</span><span class=\"ahb_list_service\">"+$.fbuilder.sanitizeHtml(me.services[me.allUsedSlots[i].serviceindex].name)+"</span></div>";
 										console.log(msg);
                                     }
                                     //overlapping = !find; 

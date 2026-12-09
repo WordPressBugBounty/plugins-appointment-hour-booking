@@ -16,7 +16,8 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
     private $booking_form_nonce = false;
     public $CP_CFPP_global_templates;
     public $gdpr = null;
-    protected $postURL;
+    protected $postURL = '';
+    protected $wizard_result = array();
 
     protected $paid_statuses = array('Pending','Cancelled','Cancelled by customer','Rejected','Attended');
     public $shorttag = 'CP_APP_HOUR_BOOKING';
@@ -1066,106 +1067,261 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
     }
 
 
-    function gutenberg_block() {
-        global $wpdb;
-        
-        if (!isset($_GET["page"]) || substr($_GET["page"],0,3) != 'cp_') {
-
-            wp_enqueue_script( 'cpapphourbk_gutenberg_editor', plugins_url('/js/block.js', __FILE__));
-
-            wp_enqueue_style('cpapp-calendarstyle', plugins_url('css/cupertino/calendar.css', __FILE__));
-            wp_enqueue_style('cpapp-publicstyle', plugins_url('css/stylepublic.css', __FILE__));
-            wp_enqueue_style('cpapp-custompublicstyle', $this->fixurl($this->get_site_url( false ),'cp_cpappb_resources=css'));
-
-            if (defined("CP_AHB_DYNAMIC_LOADING"))
-            {
-                wp_enqueue_script( $this->prefix.'_builder_script',
-                       $this->fixurl($this->get_site_url( false ),'cp_cpappb_resources=public'),array("jquery","jquery-ui-core","jquery-ui-datepicker","jquery-ui-widget","jquery-ui-position","jquery-ui-tooltip"), false, true );
-            }
-            else
-            {
-                wp_enqueue_script( $this->prefix.'_builder_script',
-                      plugins_url('js/fbuilder-public.js', __FILE__),array("jquery","jquery-ui-core","jquery-ui-datepicker","jquery-ui-widget","jquery-ui-position","jquery-ui-tooltip"), false, true );
-            }    
-
-            $forms = $this->getThisUserForms();
-
-            wp_localize_script( 'cpapphourbk_gutenberg_editor', 'apphourbk_forms', array(
-                                'forms' => $forms,
-                                'siteUrl' => get_site_url()
-                              ) );
+    private function build_gutenberg_form_preview( $row ) {
+        $raw_structure = ! empty( $row->form_structure ) ? $row->form_structure : CP_APPBOOK_DEFAULT_form_structure;
+        $form_data     = json_decode( $this->cleanJSON( $raw_structure ) );
+        if ( ! is_array( $form_data ) || empty( $form_data ) ) {
+            $form_data = json_decode( $this->cleanJSON( CP_APPBOOK_DEFAULT_form_structure ) );
         }
-                          
+
+        $clean_text = function( $val ) {
+            if ( ! is_scalar( $val ) ) {
+                return '';
+            }
+            $decoded = html_entity_decode( (string) $val, ENT_QUOTES, 'UTF-8' );
+            return trim( wp_strip_all_tags( $decoded ) );
+        };
+
+        $meta = ( isset( $form_data[1] ) && is_array( $form_data[1] ) && isset( $form_data[1][0] ) && is_object( $form_data[1][0] ) )
+            ? $form_data[1][0]
+            : new stdClass();
+
+        $cv_enable       = isset( $row->cv_enable_captcha ) ? $row->cv_enable_captcha : CP_APPBOOK_DEFAULT_cv_enable_captcha;
+        $captcha_enabled = (
+            $cv_enable != 'false' &&
+            $cv_enable != false &&
+            function_exists( 'imagecreatetruecolor' )
+        );
+
+        $submit_label   = ( ! empty( $row->vs_text_submitbtn ) ) ? $clean_text( $row->vs_text_submitbtn ) : __( 'Submit', 'appointment-hour-booking' );
+        $quantity_label = ( ! empty( $row->vs_text_quantity ) ) ? $clean_text( $row->vs_text_quantity ) : __( 'Quantity', 'appointment-hour-booking' );
+
+        $preview_fields = array();
+        if ( isset( $form_data[0] ) && is_array( $form_data[0] ) ) {
+            foreach ( $form_data[0] as $field ) {
+                if ( ! is_object( $field ) ) {
+                    continue;
+                }
+                $ftype = isset( $field->ftype ) ? preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $field->ftype ) : '';
+                if ( '' === $ftype || 'fhidden' === $ftype ) {
+                    continue;
+                }
+
+                $item = array(
+                    'ftype'    => $ftype,
+                    'title'    => isset( $field->title ) ? $clean_text( $field->title ) : '',
+                    'userhelp' => isset( $field->userhelp ) ? $clean_text( $field->userhelp ) : '',
+                    'required' => ! empty( $field->required ),
+                    'size'     => isset( $field->size ) ? preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $field->size ) : 'medium',
+                );
+
+                if ( 'fapp' === $ftype ) {
+                    $services = array();
+                    if ( isset( $field->services ) && is_array( $field->services ) ) {
+                        $max_services = min( count( $field->services ), 25 );
+                        for ( $s = 0; $s < $max_services; $s++ ) {
+                            if ( ! is_object( $field->services[ $s ] ) ) {
+                                continue;
+                            }
+                            $svc        = $field->services[ $s ];
+                            $services[] = array(
+                                'name'     => isset( $svc->name ) ? $clean_text( $svc->name ) : ( 'Service ' . ( $s + 1 ) ),
+                                'duration' => isset( $svc->duration ) ? max( 5, intval( $svc->duration ) ) : 60,
+                                'price'    => isset( $svc->price ) ? floatval( $svc->price ) : 0,
+                                'capacity' => isset( $svc->capacity ) ? max( 1, intval( $svc->capacity ) ) : 1,
+                            );
+                        }
+                    }
+
+                    $working_dates = array( true, true, true, true, true, true, true );
+                    if ( isset( $field->working_dates ) && is_array( $field->working_dates ) && count( $field->working_dates ) === 7 ) {
+                        for ( $w = 0; $w < 7; $w++ ) {
+                            $working_dates[ $w ] = ! empty( $field->working_dates[ $w ] );
+                        }
+                    }
+
+                    $sample_hours = array( 'h1' => 9, 'm1' => 0, 'h2' => 17, 'm2' => 0 );
+                    $oh_source    = array();
+                    if ( isset( $field->allOH ) && is_array( $field->allOH ) && isset( $field->allOH[0]->openhours ) && is_array( $field->allOH[0]->openhours ) ) {
+                        $oh_source = $field->allOH[0]->openhours;
+                    } elseif ( isset( $field->openhours ) && is_array( $field->openhours ) ) {
+                        if ( isset( $field->openhours[0]->openhours ) && is_array( $field->openhours[0]->openhours ) ) {
+                            $oh_source = $field->openhours[0]->openhours;
+                        } else {
+                            $oh_source = $field->openhours;
+                        }
+                    }
+                    foreach ( $oh_source as $oh ) {
+                        if ( is_object( $oh ) && isset( $oh->h1, $oh->h2 ) ) {
+                            $h1 = max( 0, min( 23, intval( $oh->h1 ) ) );
+                            $m1 = isset( $oh->m1 ) ? max( 0, min( 59, intval( $oh->m1 ) ) ) : 0;
+                            $h2 = max( 0, min( 24, intval( $oh->h2 ) ) );
+                            $m2 = isset( $oh->m2 ) ? max( 0, min( 59, intval( $oh->m2 ) ) ) : 0;
+                            if ( ( $h2 * 60 + $m2 ) > ( $h1 * 60 + $m1 ) ) {
+                                $sample_hours = array( 'h1' => $h1, 'm1' => $m1, 'h2' => $h2, 'm2' => $m2 );
+                                break;
+                            }
+                        }
+                    }
+
+                    $item['services']            = $services;
+                    $item['working_dates']       = $working_dates;
+                    $item['firstDay']            = isset( $field->firstDay ) ? max( 0, min( 6, intval( $field->firstDay ) ) ) : 0;
+                    $item['showQuantity']        = ! empty( $field->showQuantity );
+                    $item['showTotalCost']       = ! empty( $field->showTotalCost );
+                    $item['showTotalCostFormat'] = isset( $field->showTotalCostFormat ) ? $clean_text( $field->showTotalCostFormat ) : '$ {0}';
+                    $item['militaryTime']        = isset( $field->militaryTime ) ? intval( $field->militaryTime ) : 1;
+                    $item['showEndTime']         = ! empty( $field->showEndTime );
+                    $item['emptySelectCheckbox'] = ! empty( $field->emptySelectCheckbox );
+                    $item['emptySelect']         = isset( $field->emptySelect ) ? $clean_text( $field->emptySelect ) : __( '-- Please select service --', 'appointment-hour-booking' );
+                    $item['sampleHours']         = $sample_hours;
+                } elseif ( in_array( $ftype, array( 'fcheck', 'fradio', 'fdropdown' ), true ) ) {
+                    $choices = array();
+                    $total   = 0;
+                    if ( isset( $field->choices ) && is_array( $field->choices ) ) {
+                        $total = count( $field->choices );
+                        $cap   = min( $total, 10 );
+                        for ( $c = 0; $c < $cap; $c++ ) {
+                            $choices[] = $clean_text( $field->choices[ $c ] );
+                        }
+                    }
+                    $item['choices']      = $choices;
+                    $item['totalChoices'] = $total;
+                    $item['layout']       = isset( $field->layout ) ? preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $field->layout ) : 'one_column';
+                } elseif ( 'fdate' === $ftype ) {
+                    $item['dformat']        = isset( $field->dformat ) ? $clean_text( $field->dformat ) : 'mm/dd/yyyy';
+                    $item['showDatepicker'] = ! isset( $field->showDatepicker ) || ! empty( $field->showDatepicker );
+                    $item['showTimepicker'] = ! empty( $field->showTimepicker );
+                    $item['predefined']     = isset( $field->predefined ) ? $clean_text( $field->predefined ) : '';
+                } elseif ( 'fPhone' === $ftype ) {
+                    $item['dformat']    = isset( $field->dformat ) ? $clean_text( $field->dformat ) : '### ### ####';
+                    $item['predefined'] = isset( $field->predefined ) ? $clean_text( $field->predefined ) : '';
+                } elseif ( 'ftextarea' === $ftype ) {
+                    $item['rows']       = isset( $field->rows ) ? max( 2, min( 6, intval( $field->rows ) ) ) : 3;
+                    $item['predefined'] = isset( $field->predefined ) ? $clean_text( $field->predefined ) : '';
+                } elseif ( 'facceptance' === $ftype ) {
+                    $item['hasUrl']     = ! empty( $field->url );
+                    $item['hasMessage'] = ! empty( $field->message );
+                } else {
+                    if ( isset( $field->predefined ) ) {
+                        $item['predefined'] = $clean_text( $field->predefined );
+                    }
+                }
+
+                $preview_fields[] = $item;
+            }
+        }
+
+        return array(
+            'id'             => (string) $row->id,
+            'name'           => $clean_text( $row->form_name ),
+            'title'          => isset( $meta->title ) ? $clean_text( $meta->title ) : '',
+            'description'    => isset( $meta->description ) ? $clean_text( $meta->description ) : '',
+            'formlayout'     => isset( $meta->formlayout ) ? preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $meta->formlayout ) : 'top_aligned',
+            'captchaEnabled' => $captcha_enabled,
+            'submitLabel'    => $submit_label,
+            'quantityLabel'  => $quantity_label,
+            'fields'         => $preview_fields,
+        );
     }
 
 
-public function render_form_admin( $atts ) {
-    global $wpdb;
+    private function get_gutenberg_editor_data() {
+        global $wpdb;
 
-    // 1. Check if formId is set. If not, bail early.
-    if ( empty( $atts['formId'] ) ) {
-        return __( 'Please select a booking form.', 'appointment-hour-booking' );
+        $current_user        = wp_get_current_user();
+        $current_user_access = current_user_can( 'manage_options' );
+        $rows                = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}cpappbk_forms ORDER BY form_name" );
+
+        $allowed_rows = array();
+        if ( ! $current_user_access ) {
+            foreach ( $rows as $row ) {
+                $useraccess = @unserialize( $row->cp_user_access );
+                if ( is_array( $useraccess ) && in_array( $current_user->ID, $useraccess ) ) {
+                    $allowed_rows[] = $row;
+                }
+            }
+        }
+        if ( empty( $allowed_rows ) ) {
+            $allowed_rows = is_array( $rows ) ? $rows : array();
+        }
+
+        $forms    = array();
+        $previews = array();
+        foreach ( $allowed_rows as $row ) {
+            $fid              = (string) $row->id;
+            $forms[]          = array(
+                'value' => $fid,
+                'label' => wp_strip_all_tags( (string) $row->form_name ),
+            );
+            $previews[ $fid ] = $this->build_gutenberg_form_preview( $row );
+        }
+
+        return array(
+            'forms'    => $forms,
+            'previews' => $previews,
+            'siteUrl'  => get_site_url(),
+            'adminUrl' => admin_url( 'admin.php' ),
+        );
     }
 
-    $form_id = intval( $atts['formId'] );
 
-    // 2. Run the query ONCE, and only select the ID to save memory.    
-    $table_name = $wpdb->prefix . 'cpappbk_forms';
-    $myrows = $wpdb->get_results( 
-        $wpdb->prepare( "SELECT id FROM {$table_name} WHERE id = %d", $form_id ) 
-    );
+    function gutenberg_block() {
+        if ( isset( $_GET['page'] ) && substr( sanitize_text_field( wp_unslash( $_GET['page'] ) ), 0, 3 ) === 'cp_' ) {
+            return;
+        }
 
-    // If the form doesn't exist in the DB, bail early.
-    if ( empty( $myrows ) ) {
-        return __( 'Please select a booking form.', 'appointment-hour-booking' );
+        $block_js_path = dirname( __FILE__ ) . '/js/block.js';
+        $block_js_ver  = file_exists( $block_js_path ) ? filemtime( $block_js_path ) : false;
+
+        wp_enqueue_script(
+            'cpapphourbk_gutenberg_editor',
+            plugins_url( '/js/block.js', __FILE__ ),
+            array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n' ),
+            $block_js_ver,
+            true
+        );
+
+        wp_localize_script(
+            'cpapphourbk_gutenberg_editor',
+            'apphourbk_forms',
+            $this->get_gutenberg_editor_data()
+        );
     }
 
-    // 3. Determine if we are inside the Gutenberg Editor via the REST API
-    $is_gutenberg_editor = defined( 'REST_REQUEST' ) && REST_REQUEST && ! empty( $_REQUEST['context'] ) && 'edit' === $_REQUEST['context'];
 
-    // 4. Handle Frontend Output
-    if ( ! $is_gutenberg_editor ) {
-        return $this->filter_content( array( 'id' => $form_id ) );
+    public function render_form_admin( $atts ) {
+        global $wpdb;
+
+        if ( empty( $atts['formId'] ) ) {
+            return '';
+        }
+
+        $form_id    = intval( $atts['formId'] );
+        $table_name = $wpdb->prefix . 'cpappbk_forms';
+        $form_row   = $wpdb->get_row(
+            $wpdb->prepare( "SELECT id, form_name FROM {$table_name} WHERE id = %d", $form_id )
+        );
+
+        if ( empty( $form_row ) ) {
+            return '';
+        }
+
+        $is_gutenberg_editor = defined( 'REST_REQUEST' ) && REST_REQUEST && ! empty( $_REQUEST['context'] ) && 'edit' === $_REQUEST['context'];
+
+        if ( ! $is_gutenberg_editor ) {
+            return $this->filter_content( array( 'id' => $form_id ) );
+        }
+
+        return sprintf(
+            '<div style="padding:20px;border:1px dashed #c3c4c7;background:#f6f7f7;border-radius:6px;text-align:center;">
+                <strong style="display:block;margin-bottom:6px;color:#1d2327;">%1$s</strong>
+                <span style="font-size:13px;color:#50575e;">%2$s</span>
+            </div>',
+            esc_html( $form_row->form_name ),
+            esc_html__( 'The appointment booking form will appear here on the live website.', 'appointment-hour-booking' )
+        );
     }
-
-    // 5. Handle Editor Output
-    $this->setId( $form_id );
-
-    // Prevent PHP warning if instanceId is missing
-    $instance_id = ! empty( $atts['instanceId'] ) ? $atts['instanceId'] : wp_rand( 10000, 99999 );
-    $escaped_id  = esc_attr( $instance_id );
-
-    // Clean up the form structure string
-    $form_structure = esc_attr( $this->get_option( 'form_structure' ) );
-    $form_structure = str_replace( array( "\r", "\n" ), '', $form_structure );
-
-    // Use sprintf for a clean, readable HTML template
-    return sprintf(
-        '<div style="padding: 30px 20px; border: 2px dashed #c3c4c7; background-color: #f6f7f7; border-radius: 8px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Oxygen-Sans, Ubuntu, Cantarell, \'Helvetica Neue\', sans-serif;">
-            <span style="font-size: 32px; display: block; margin-bottom: 12px;">✅</span>
-            <strong style="font-size: 16px; color: #1d2327; display: block; margin-bottom: 8px;">%1$s</strong>
-            <span style="font-size: 14px; color: #50575e;">%2$s</span>
-        </div>',
-        esc_html__( 'OK, booking form selected. Great!', 'appointment-hour-booking' ),
-        esc_html__( 'The appointment booking form will appear here when viewed in the public website.', 'appointment-hour-booking' )
-    );
-    /**
-    return sprintf(
-        '<input type="hidden" name="form_structure%1$s" id="form_structure%1$s" value="%2$s" />
-        <fieldset class="ahbgutenberg_editor" disabled>
-            <div id="fbuilder">
-                <div id="fbuilder_%1$s">
-                    <div id="formheader_%1$s"></div>
-                    <div id="fieldlist_%1$s"></div>
-                </div>
-            </div>
-        </fieldset>',
-        $escaped_id,
-        $form_structure
-    );
-    */
-}
-
 
     function insert_adminScripts( $hook ) {
         
@@ -1299,27 +1455,34 @@ public function render_form_admin( $atts ) {
 
 
    function data_management_loaded() {
-        global $wpdb;
-
         $action = $this->get_param('cp_apphourbooking_do_action_loaded');
-    	if (!$action) return; // go out if the call isn't for this one
+        if (!$action) return; // go out if the call isn't for this one
+
+        if (!is_admin() || !current_user_can('manage_options')) {
+            status_header(403);
+            echo esc_html__('Unauthorized access.', 'appointment-hour-booking');
+            exit();
+        }
 
         if ($this->get_param('cpapphourbk_id')) $this->item = intval($this->get_param('cpapphourbk_id'));
 
-        if ($action == "wizard" && current_user_can('manage_options'))
+        if ($action === 'wizard')
         {
-            $this->verify_nonce ( sanitize_text_field($_POST["anonce"]), 'cpappb_actions_pwizard');
-            $shortcode = '[CP_APP_HOUR_BOOKING  id="'.$this->item .'"]';
-            $publishstatus = ( isset( $_POST['publishstatus'] ) && 'publish' === sanitize_text_field( wp_unslash( $_POST['publishstatus'] ) ) ) ? 'publish' : 'draft';
-            $this->postURL = $this->publish_on(
-                $this->sanitize( (isset($_POST["whereto"]) ? $_POST["whereto"] : '') ),
-                $this->sanitize( (isset($_POST["publishpage"]) ? $_POST["publishpage"] : '') ),
-                $this->sanitize( (isset($_POST["publishpost"]) ? $_POST["publishpost"] : '') ),
-                $shortcode,
-                $this->sanitize( (isset($_POST["posttitle"]) ? $_POST["posttitle"] : '' ) ),
-                $publishstatus
-            ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-            return;
+            $anonce = isset($_POST['anonce']) ? sanitize_text_field(wp_unslash($_POST['anonce'])) : '';
+            $this->verify_nonce($anonce, 'cpappb_actions_pwizard');
+
+            if ($this->item > 0) {
+                $shortcode      = '[' . $this->shorttag . ' id="' . intval($this->item) . '"]';
+                $whereto        = isset($_POST['whereto']) ? sanitize_text_field(wp_unslash($_POST['whereto'])) : '0';
+                $publishpage    = isset($_POST['publishpage']) ? intval($_POST['publishpage']) : 0;
+                $publishpost    = isset($_POST['publishpost']) ? intval($_POST['publishpost']) : 0;
+                $posttitle      = isset($_POST['posttitle']) ? sanitize_text_field(wp_unslash($_POST['posttitle'])) : '';
+                $publishstatus  = (isset($_POST['publishstatus']) && 'publish' === sanitize_text_field(wp_unslash($_POST['publishstatus']))) ? 'publish' : 'draft';
+                $insertposition = (isset($_POST['insertposition']) && 'bottom' === sanitize_text_field(wp_unslash($_POST['insertposition']))) ? 'bottom' : 'top';
+
+                $this->postURL = $this->publish_on($whereto, $publishpage, $publishpost, $shortcode, $posttitle, $publishstatus, $insertposition);
+                return;
+            }
         }
 
         // ...
@@ -1329,44 +1492,228 @@ public function render_form_admin( $atts ) {
     }
 
 
-    private function publish_on( $whereto, $publishpage = '', $publishpost = '', $content = '', $posttitle = 'Booking Form', $publishstatus = 'draft' ) {
-        global $wpdb;
-        $id = '';
-        if ($whereto == '0' || $whereto =='1') // new page
-        {
-            $post_status  = ( 'publish' === $publishstatus ) ? 'publish' : 'draft';
-            $post_content = ( 'publish' === $post_status )
-                ? $content
-                : 'This is a <b>preview</b> page, remember to publish it if needed. You can edit the full calendar and form settings into the admin settings page.<br /><br /> ' . $content;
-
-            $my_post = array(
-              'post_title'    => $posttitle,
-              'post_type'     => ($whereto == '0' ? 'page' : 'post'),
-              'post_content'  => $post_content,
-              'post_status'   => $post_status
-            );
-
-            // Insert the post into the database
-            $id = wp_insert_post( $my_post );
+    private function is_gutenberg_block_registered() {
+        if ( ! function_exists( 'register_block_type' ) ) {
+            return false;
         }
-        else
-        {
-            $id = ($whereto == '2'?$publishpage:$publishpost);
-            $post = get_post( $id );
-            $pos = strpos($post->post_content,$content);
-            if ($pos === false)
-            {
-                $my_post = array(
-                      'ID'           => $id,
-                      'post_content' => $content.$post->post_content,
-                  );
-                // Update the post into the database
-                wp_update_post( $my_post );
-            }
+        if ( class_exists( 'WP_Block_Type_Registry' ) ) {
+            return WP_Block_Type_Registry::get_instance()->is_registered( 'cpapphourbk/form-rendering' );
         }
-        return get_permalink( $id );
+        return true;
     }
 
+
+    private function build_gutenberg_block_markup( $form_id ) {
+        $attrs = wp_json_encode( array( 'formId' => (string) intval( $form_id ) ) );
+        return '<!-- wp:cpapphourbk/form-rendering ' . $attrs . ' /-->';
+    }
+
+
+    private function should_use_block_for_new_post( $post_type ) {
+        if ( ! $this->is_gutenberg_block_registered() ) {
+            return false;
+        }
+        if ( function_exists( 'use_block_editor_for_post_type' ) ) {
+            return (bool) use_block_editor_for_post_type( $post_type );
+        }
+        return false;
+    }
+
+
+    private function should_use_block_for_existing_post( $post ) {
+        if ( ! $post || ! $this->is_gutenberg_block_registered() ) {
+            return false;
+        }
+        if ( function_exists( 'has_blocks' ) && has_blocks( $post->post_content ) ) {
+            return true;
+        }
+        if ( '' === trim( (string) $post->post_content ) ) {
+            if ( function_exists( 'use_block_editor_for_post' ) ) {
+                return (bool) use_block_editor_for_post( $post );
+            }
+            if ( function_exists( 'use_block_editor_for_post_type' ) ) {
+                return (bool) use_block_editor_for_post_type( $post->post_type );
+            }
+        }
+        return false;
+    }
+
+
+    private function blocks_contain_form( $blocks, $form_id ) {
+        if ( ! is_array( $blocks ) ) {
+            return false;
+        }
+        foreach ( $blocks as $block ) {
+            if (
+                isset( $block['blockName'] ) &&
+                'cpapphourbk/form-rendering' === $block['blockName'] &&
+                isset( $block['attrs']['formId'] ) &&
+                intval( $block['attrs']['formId'] ) === intval( $form_id )
+            ) {
+                return true;
+            }
+            if ( ! empty( $block['innerBlocks'] ) && $this->blocks_contain_form( $block['innerBlocks'], $form_id ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    private function post_has_booking_form( $post_content, $form_id, $shortcode ) {
+        $post_content = (string) $post_content;
+        $form_id      = intval( $form_id );
+
+        if ( '' !== $shortcode && strpos( $post_content, $shortcode ) !== false ) {
+            return true;
+        }
+        if ( preg_match( '/\[' . preg_quote( $this->shorttag, '/' ) . '\s+[^\]]*\bid\s*=\s*["\']?' . $form_id . '["\']?(?:\s|\])/i', $post_content ) ) {
+            return true;
+        }
+        if ( function_exists( 'parse_blocks' ) && function_exists( 'has_block' ) && has_block( 'cpapphourbk/form-rendering', $post_content ) ) {
+            if ( $this->blocks_contain_form( parse_blocks( $post_content ), $form_id ) ) {
+                return true;
+            }
+        }
+        if ( preg_match( '/<!--\s*wp:cpapphourbk\/form-rendering\s+\{[^}]*"formId"\s*:\s*"?' . $form_id . '"?[^}]*\}\s*\/?-->/i', $post_content ) ) {
+            return true;
+        }
+        return false;
+    }
+
+
+    private function publish_on( $whereto, $publishpage = '', $publishpost = '', $content = '', $posttitle = 'Booking Form', $publishstatus = 'draft', $insertposition = 'top' ) {
+        $id      = 0;
+        $form_id = intval( $this->item );
+
+        $this->wizard_result = array(
+            'success'     => false,
+            'action'      => '',
+            'embed_type'  => 'shortcode',
+            'post_id'     => 0,
+            'post_title'  => '',
+            'post_type'   => '',
+            'post_status' => '',
+            'position'    => $insertposition,
+            'url'         => '',
+            'edit_url'    => '',
+            'error'       => '',
+        );
+
+        if ( '0' === (string) $whereto || '1' === (string) $whereto ) {
+            $post_type = ( '0' === (string) $whereto ) ? 'page' : 'post';
+            $edit_cap  = ( 'page' === $post_type ) ? 'edit_pages' : 'edit_posts';
+            $pub_cap   = ( 'page' === $post_type ) ? 'publish_pages' : 'publish_posts';
+
+            if ( ! current_user_can( $edit_cap ) ) {
+                $this->wizard_result['error'] = __( 'You do not have permission to create this content.', 'appointment-hour-booking' );
+                return '';
+            }
+
+            $post_status = ( 'publish' === $publishstatus && current_user_can( $pub_cap ) ) ? 'publish' : 'draft';
+            $clean_title = trim( (string) $posttitle );
+            if ( '' === $clean_title ) {
+                $clean_title = __( 'Booking Form', 'appointment-hour-booking' );
+            }
+
+            $use_block     = $this->should_use_block_for_new_post( $post_type );
+            $embed_content = $use_block ? $this->build_gutenberg_block_markup( $form_id ) : $content;
+
+            if ( 'publish' === $post_status ) {
+                $post_content = $embed_content;
+            } elseif ( $use_block ) {
+                $draft_note   = esc_html__( 'This is a preview draft. Publish this page when you are ready to make it public.', 'appointment-hour-booking' );
+                $post_content = "<!-- wp:paragraph -->\n<p>" . $draft_note . "</p>\n<!-- /wp:paragraph -->\n\n" . $embed_content;
+            } else {
+                $post_content = __( 'This is a preview draft. Publish this page when you are ready to make it public.', 'appointment-hour-booking' ) . "\n\n" . $embed_content;
+            }
+
+            $my_post = array(
+                'post_title'   => $clean_title,
+                'post_type'    => $post_type,
+                'post_content' => wp_slash( $post_content ),
+                'post_status'  => $post_status,
+            );
+
+            $inserted = wp_insert_post( $my_post, true );
+            if ( is_wp_error( $inserted ) || ! $inserted ) {
+                $this->wizard_result['error'] = is_wp_error( $inserted )
+                    ? $inserted->get_error_message()
+                    : __( 'Could not create the page/post. Please try again.', 'appointment-hour-booking' );
+                return '';
+            }
+
+            $id                                 = intval( $inserted );
+            $this->wizard_result['success']     = true;
+            $this->wizard_result['action']      = 'created';
+            $this->wizard_result['embed_type']  = $use_block ? 'block' : 'shortcode';
+            $this->wizard_result['post_id']     = $id;
+            $this->wizard_result['post_title']  = $clean_title;
+            $this->wizard_result['post_type']   = $post_type;
+            $this->wizard_result['post_status'] = $post_status;
+            $this->wizard_result['url']         = ( 'draft' === $post_status ) ? get_preview_post_link( $id ) : get_permalink( $id );
+            $this->wizard_result['edit_url']    = get_edit_post_link( $id, 'raw' );
+        } elseif ( '2' === (string) $whereto || '3' === (string) $whereto ) {
+            $expected_type = ( '2' === (string) $whereto ) ? 'page' : 'post';
+            $id            = intval( '2' === (string) $whereto ? $publishpage : $publishpost );
+
+            if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
+                $this->wizard_result['error'] = __( 'Please select a valid page or post that you have permission to edit.', 'appointment-hour-booking' );
+                return '';
+            }
+
+            $post = get_post( $id );
+            if ( ! $post || $post->post_type !== $expected_type ) {
+                $this->wizard_result['error'] = __( 'The selected page or post could not be found.', 'appointment-hour-booking' );
+                return '';
+            }
+
+            $use_block        = $this->should_use_block_for_existing_post( $post );
+            $embed_content    = $use_block ? $this->build_gutenberg_block_markup( $form_id ) : $content;
+            $already_has_form = $this->post_has_booking_form( $post->post_content, $form_id, $content );
+
+            if ( ! $already_has_form ) {
+                $existing_content = (string) $post->post_content;
+                if ( 'bottom' === $insertposition ) {
+                    $new_content = ( '' !== trim( $existing_content ) )
+                        ? rtrim( $existing_content ) . "\n\n" . $embed_content
+                        : $embed_content;
+                } else {
+                    $new_content = ( '' !== trim( $existing_content ) )
+                        ? $embed_content . "\n\n" . ltrim( $existing_content )
+                        : $embed_content;
+                }
+
+                $updated = wp_update_post(
+                    array(
+                        'ID'           => $id,
+                        'post_content' => wp_slash( $new_content ),
+                    ),
+                    true
+                );
+
+                if ( is_wp_error( $updated ) ) {
+                    $this->wizard_result['error'] = $updated->get_error_message();
+                    return '';
+                }
+                $this->wizard_result['action'] = 'updated';
+            } else {
+                $this->wizard_result['action'] = 'already_exists';
+            }
+
+            $this->wizard_result['success']     = true;
+            $this->wizard_result['embed_type']  = $use_block ? 'block' : 'shortcode';
+            $this->wizard_result['post_id']     = $id;
+            $this->wizard_result['post_title']  = get_the_title( $id );
+            $this->wizard_result['post_type']   = $post->post_type;
+            $this->wizard_result['post_status'] = $post->post_status;
+            $this->wizard_result['position']    = ( 'bottom' === $insertposition ) ? 'bottom' : 'top';
+            $this->wizard_result['url']         = ( 'publish' === $post->post_status ) ? get_permalink( $id ) : get_preview_post_link( $id );
+            $this->wizard_result['edit_url']    = get_edit_post_link( $id, 'raw' );
+        }
+
+        return ! empty( $this->wizard_result['url'] ) ? $this->wizard_result['url'] : ( $id ? get_permalink( $id ) : '' );
+    }
 
     function print_multiview_format( $data ) {
         // $data[$k]["d"] - date

@@ -14,7 +14,10 @@
 			equalTo:"",
 			show:function()
 				{
-					return '<div class="fields '+$.fbuilder.htmlEncode(this.csslayout)+'" id="field'+this.form_identifier+'-'+this.index+'"><label for="'+$.fbuilder.htmlEncode(this.name)+'">'+this.title+''+((this.required)?"<span class='r'>*</span>":"")+'</label><div class="dfield"><input id="'+$.fbuilder.htmlEncode(this.name)+'" name="'+$.fbuilder.htmlEncode(this.name)+'" '+((this.minlength!="")?" minlength=\""+parseInt(this.minlength)+"\"":"")+' '+((this.maxlength!="")?" maxlength=\""+parseInt(this.maxlength)+"\"":"")+' '+((this.equalTo!="")?"equalTo=\"#"+$.fbuilder.htmlEncode(this.equalTo+this.form_identifier)+"\"":"" )+' class="field '+this.size+((this.required)?" required":"")+'" type="text" value="'+$.fbuilder.htmlEncode(this.predefined)+'"/><span class="uh">'+this.userhelp+'</span></div><div class="clearer"></div></div>';
+					var minLen = parseInt(this.minlength, 10),
+						maxLen = parseInt(this.maxlength, 10),
+						safeSize = String(this.size || '').replace(/[^a-zA-Z0-9_-]/g, '');
+					return '<div class="fields '+$.fbuilder.htmlEncode(this.csslayout)+'" id="field'+$.fbuilder.htmlEncode(this.form_identifier)+'-'+parseInt(this.index, 10)+'"><label for="'+$.fbuilder.htmlEncode(this.name)+'">'+$.fbuilder.sanitizeHtml(this.title)+''+((this.required)?"<span class='r'>*</span>":"")+'</label><div class="dfield"><input id="'+$.fbuilder.htmlEncode(this.name)+'" name="'+$.fbuilder.htmlEncode(this.name)+'" '+((this.minlength!="" && !isNaN(minLen))?" minlength=\""+minLen+"\"":"")+' '+((this.maxlength!="" && !isNaN(maxLen))?" maxlength=\""+maxLen+"\"":"")+' '+((this.equalTo!="")?"equalTo=\"#"+$.fbuilder.htmlEncode(this.equalTo+this.form_identifier)+"\"":"" )+' class="field '+safeSize+((this.required)?" required":"")+'" type="text" value="'+$.fbuilder.htmlEncode(this.predefined)+'"/><span class="uh">'+$.fbuilder.sanitizeHtml(this.userhelp)+'</span></div><div class="clearer"></div></div>';
 				}
 		}	
 	);

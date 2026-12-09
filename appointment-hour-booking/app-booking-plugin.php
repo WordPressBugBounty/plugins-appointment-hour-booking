@@ -3,7 +3,7 @@
 Plugin Name: Appointment Hour Booking
 Plugin URI: https://apphourbooking.dwbooster.com
 Description: Appointment Hour Booking is a plugin for creating booking forms for appointments with a start time and a defined duration.
-Version: 1.6.14
+Version: 1.6.15
 Author: CodePeople
 Author URI: https://apphourbooking.dwbooster.com
 License: GPLv2
@@ -150,8 +150,7 @@ if ( is_admin() ) {
 }
 
 // register gutenberg block
-if (function_exists('register_block_type'))
-{
+if ( function_exists( 'register_block_type' ) ) {
     add_action( 'init', 'cpapphourbk_register_dynamic_block' );
 
     function cpapphourbk_register_dynamic_block() {
@@ -160,11 +159,13 @@ if (function_exists('register_block_type'))
         register_block_type( 'cpapphourbk/form-rendering', array(
             'api_version'     => 3,
             'attributes'      => array(
-                'formId'      => array(
-                    'type' => 'string',
+                'formId'     => array(
+                    'type'    => 'string',
+                    'default' => '',
                 ),
-                'instanceId'  => array(
-                    'type' => 'string',
+                'instanceId' => array(
+                    'type'    => 'string',
+                    'default' => '',
                 ),
             ),
             'render_callback' => array( $cp_appb_plugin, 'render_form_admin' ),
@@ -175,6 +176,11 @@ if (function_exists('register_block_type'))
 add_filter( 'block_categories_all', 'cpapphourbk_register_block_category', 10, 2 );
 
 function cpapphourbk_register_block_category( $categories, $post ) {
+    foreach ( $categories as $cat ) {
+        if ( isset( $cat['slug'] ) && 'cpapphourbk' === $cat['slug'] ) {
+            return $categories;
+        }
+    }
     return array_merge(
         $categories,
         array(
