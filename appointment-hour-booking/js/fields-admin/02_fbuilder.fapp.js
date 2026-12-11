@@ -45,7 +45,7 @@ $.extend(
 		quantityMin:1,
 		display:function()
 		{
-			return '<div class="fields '+this.name+' fapp" id="field'+this.form_identifier+'-'+this.index+'"><div class="arrow ui-icon ui-icon-play "></div><div title="Duplicate" class="copy ui-icon ui-icon-copy "></div><div title="Delete" class="remove ui-icon ui-icon-trash "></div><label>'+$.fbuilder.htmlEncode(this.title)+''+((this.required)?"*":"")+'</label><div class="dfield"><div class="fieldCalendarService'+this.name+'"></div><div class="fieldCalendar'+this.name+'"></div><div class="slotsCalendar'+this.name+'"></div><span class="uh">'+$.fbuilder.htmlEncode(this.userhelp)+'</span></div><div class="clearer"></div></div>';
+			return '<div class="fields '+this.name+' fapp" id="field'+this.form_identifier+'-'+this.index+'">' + '<div class="ahb-fb-field-toolbar"><span class="ahb-fb-field-badge">Calendar</span><span class="ahb-fb-drag-handle" title="Drag to reorder"><span class="dashicons dashicons-move"></span></span><button type="button" class="ahb-fb-action-btn ahb-fb-move-up" title="Move up"><span class="dashicons dashicons-arrow-up-alt2"></span></button><button type="button" class="ahb-fb-action-btn ahb-fb-move-down" title="Move down"><span class="dashicons dashicons-arrow-down-alt2"></span></button><button type="button" class="copy ahb-fb-action-btn" title="Duplicate field"><span class="dashicons dashicons-admin-page"></span></button><button type="button" class="remove ahb-fb-action-btn is-danger" title="Delete field"><span class="dashicons dashicons-trash"></span></button></div>' + '<label>'+$.fbuilder.htmlEncode(this.title)+''+((this.required)?'<span class="ahb-fb-req">*</span>':'')+'</label><div class="dfield"><div class="fieldCalendarService'+this.name+'"></div><div class="fieldCalendar'+this.name+'"></div><div class="slotsCalendar'+this.name+'"></div><span class="uh">'+$.fbuilder.htmlEncode(this.userhelp)+'</span></div><div class="clearer"></div></div>';
 		},
 		msort:function(arr){
             for(var i =0;i<arr.length;i++){
@@ -163,18 +163,25 @@ $.extend(
 		{
 		    var str="", dayNames = $.datepicker.regional[""].dayNames;
 		    var me = this;
-		    str += '<div><div class="labelT">Day(s)</div><div class="labelF">From</div><div class="labelF">To</div><div class="clearer"></div></div>';
+		    str += '<div class="ahb-fb-oh-header"><span>Day(s)</span><span>From</span><span>To</span><span></span></div>';
 		    for (var i=0;i<openhours.length;i++)
 		    {
-		        str += '<div class="choicesEdit">';
-		        str += '<select class="openhours_type" i="'+i+'" "><option value="all" '+((openhours[i].type=='all')?"selected":"")+'>All days</option>';
+		        var isSpecial = (openhours[i].type=="special" || openhours[i].type=="specialrange");
+		        var specialVal = "";
+		        if (openhours[i].type=="special" && openhours[i].d) {
+		            try { specialVal = $.datepicker.formatDate(df, $.datepicker.parseDate("yy-mm-dd", openhours[i].d)); } catch(err) { specialVal = openhours[i].d; }
+		        }
+		        var rangeVal = "";
+		        if (openhours[i].type=="specialrange" && openhours[i].d) {
+		            try { rangeVal = me.rangeFormat(openhours[i].d,df); } catch(err) { rangeVal = openhours[i].d; }
+		        }
+		        str += '<div class="choicesEdit ahb-fb-oh-row">';
+		        str += '<select class="openhours_type" i="'+i+'"><option value="all" '+((openhours[i].type=='all')?"selected":"")+'>All days</option>';
 		        for (var d=0;d<7;d++)
 		            str += '<option value="d'+d+'" '+((openhours[i].type=="d"+d)?"selected":"")+'>'+dayNames[d]+'</option>';
 		        str += '<option value="special" '+((openhours[i].type=='special')?"selected":"")+'>Only ...</option>';
 		        str += '<option value="specialrange" '+((openhours[i].type=='specialrange')?"selected":"")+'>From ... to ...</option></select>';
-		        str += '<div class="specialcover"><input style="display:'+((openhours[i].type=="special")?"inline":"none")+'" class="openhours_special" i="'+i+'" type="text"  value="'+((openhours[i].type=="special")?$.fbuilder.htmlEncode($.datepicker.formatDate(df, $.datepicker.parseDate("yy-mm-dd", openhours[i].d))):"")+'"/>';
-		        str += '<input style="display:'+((openhours[i].type=="specialrange")?"inline":"none")+'" class="openhours_specialrange" i="'+i+'" type="text"  value="'+((openhours[i].type=="specialrange")?$.fbuilder.htmlEncode(me.rangeFormat(openhours[i].d,df)):"")+'"/>';
-		        str += '</div><select class="openhours_from" i="'+i+'">';
+		        str += '<select class="openhours_from" i="'+i+'">';
 		        for (var h=0;h<24;h++)
 		          for (var m=0;m<60;m=m+5)
 		            str += '<option h="'+h+'" m="'+m+'" value="'+((h<10)?"0":"")+h+":"+((m<10)?"0":"")+m+'" '+((openhours[i].h1==h && openhours[i].m1==m)?"selected":"")+'>'+me.formattime(h*60+m)+'</option>';    
@@ -185,7 +192,12 @@ $.extend(
 		            str += '<option h="'+h+'" m="'+m+'" value="'+((h<10)?"0":"")+h+":"+((m<10)?"0":"")+m+'" '+((openhours[i].h2==h && openhours[i].m2==m)?"selected":"")+'>'+me.formattime(h*60+m)+'</option>'; 
 		        str += '<option h="0" m="0" value="00:00">00:00</option>';        
 		        str += '</select>';
-		        str += '<a class="choice_add ui-icon ui-icon-circle-plus" i="'+i+'" title="Add another choice."></a><a class="choice_remove ui-icon ui-icon-circle-minus" i="'+i+'" title="Delete this choice."></a></div>';
+		        str += '<div class="ahb-fb-oh-actions"><button type="button" class="choice_add ahb-fb-mini-btn" i="'+i+'" title="Add time range"><span class="dashicons dashicons-plus-alt2"></span></button><button type="button" class="choice_remove ahb-fb-mini-btn is-danger" i="'+i+'" title="Remove time range"'+(openhours.length<=1?' disabled':'')+'><span class="dashicons dashicons-trash"></span></button></div>';
+		        str += '<div class="specialcover'+(isSpecial?' is-visible':'')+'">';
+		        str += '<span class="ahb-fb-special-label">'+(openhours[i].type=="specialrange"?'Date range:':'Specific date:')+'</span>';
+		        str += '<input style="display:'+((openhours[i].type=="special")?"block":"none")+'" class="openhours_special" i="'+i+'" type="text" placeholder="Pick a date..." value="'+$.fbuilder.htmlEncode(specialVal)+'"/>';
+		        str += '<input style="display:'+((openhours[i].type=="specialrange")?"block":"none")+'" class="openhours_specialrange" i="'+i+'" type="text" placeholder="Pick start &amp; end dates..." value="'+$.fbuilder.htmlEncode(rangeVal)+'"/>';
+		        str += '</div></div>';
 		    }
 		    return str;
 		},	
@@ -272,10 +284,18 @@ $.extend(
 					}
 				}
 			];
-			$(".working_dates input").bind("click", {obj: this}, function(e) {
-			  e.data.obj.working_dates[$(this).val()] = $(this).is(':checked');
-				$.fbuilder.reloadItems({'field':e.data.obj});
+			$(".working_dates input").bind("change", {obj: this}, function(e) {
+			  var checked = $(this).is(':checked');
+			  $(this).closest('.ahb-fb-day-pill').toggleClass('is-active', checked);
+			  e.data.obj.working_dates[$(this).val()] = checked;
+			  $.fbuilder.reloadItems({'field':e.data.obj});
 		    });
+			$(".ahb-fb-add-service").bind("click", {obj: this}, function(e) {
+			    e.data.obj.autonum++;
+				e.data.obj.services.push({name:"Sample Service",price:24.99,capacity:1,duration:60,pb:0,pa:0,ohindex:0,idx:e.data.obj.autonum});
+				$.fbuilder.editItem(e.data.obj.index);
+				$.fbuilder.reloadItems({'field':e.data.obj});
+			});
 			$(".service_name").bind("keyup", {obj: this}, function(e) 
 			{
 				e.data.obj.services[$(this).attr("i")].name= $(this).val();
@@ -345,13 +365,26 @@ $.extend(
 			$(".openhours").off("change", ".openhours_type").on("change", ".openhours_type", {obj: this}, function(e)
 			{
 			    var i = $(this).parents(".openhoursdiv").attr("i")*1;
-				e.data.obj.allOH[i].openhours[$(this).attr("i")].type= $(this).val();
-				$(this).parents(".choicesEdit").find(".openhours_special").css("display","none");
-				$(this).parents(".choicesEdit").find(".openhours_specialrange").css("display","none");
-				if ($(this).val()=="special")
-				    $(this).parents(".choicesEdit").find(".openhours_special").css("display","inline");	
-				else if ($(this).val()=="specialrange")		    
-					$(this).parents(".choicesEdit").find(".openhours_specialrange").css("display","inline");
+			    var val = $(this).val();
+				e.data.obj.allOH[i].openhours[$(this).attr("i")].type = val;
+				var $row = $(this).closest(".choicesEdit");
+				var $cover = $row.find(".specialcover");
+				$row.find(".openhours_special").css("display","none");
+				$row.find(".openhours_specialrange").css("display","none");
+				if (val=="special")
+				{
+				    $cover.addClass("is-visible").find(".ahb-fb-special-label").text("Specific date:");
+				    $row.find(".openhours_special").css("display","block");
+				}
+				else if (val=="specialrange")
+				{
+				    $cover.addClass("is-visible").find(".ahb-fb-special-label").text("Date range:");
+					$row.find(".openhours_specialrange").css("display","block");
+				}
+				else
+				{
+				    $cover.removeClass("is-visible");
+				}
 				$.fbuilder.reloadItems({'field':e.data.obj});
 			});
 			$(".openhours").off("change", ".openhours_from").on("change", ".openhours_from", {obj: this}, function(e)
@@ -404,7 +437,579 @@ $.extend(
   	  	        e.data.obj.allOH[$(this).attr("i")*1].name = $(this).val();
   	  	        $.fbuilder.reloadItems({'field':e.data.obj});
   	        });
+			// Normalize & chronologically sort existing invalid dates on open
+			if (me.invalidDates) {
+				var sortedInit = me.parseInvalidDatesList(me.invalidDates);
+				var joinedInit = sortedInit.join(", ");
+				if (joinedInit !== me.invalidDates) {
+					me.invalidDates = joinedInit;
+					$("#sInvalidDates").val(joinedInit);
+				}
+			}
+			me.invalidDatesExpanded = false;
+			me.renderInvalidDateChips();
+
+			$("#sInvalidDates").off("input.ahbInv keyup.ahbInv change.ahbInv").on("input.ahbInv keyup.ahbInv change.ahbInv", function() {
+				me.invalidDates = $(this).val();
+				me.renderInvalidDateChips();
+			});
+
+			$(".ahb-fb-date-helper-btn").off("click.ahbDateHelper").on("click.ahbDateHelper", function(e) {
+				e.preventDefault();
+				e.stopPropagation();
+				var targetId = $(this).attr("data-target");
+				me.openDateRuleModal(targetId);
+			});
+
+			$(".ahb-fb-pick-invalid-btn").off("click.ahbInvModal").on("click.ahbInvModal", function(e) {
+				e.preventDefault();
+				e.stopPropagation();
+				me.openInvalidDatesModal();
+			});
+
+			// Easy Total Cost currency & style controls
+			me.initTotalCostHelper();
+
+			// Collapsible Advanced section toggle (Field Tag, Short Label, Additional CSS Class)
+			$(".ahb-fb-adv-toggle").off("click.ahbAdv").on("click.ahbAdv", function(e) {
+				e.preventDefault();
+				var $card = $(this).closest(".ahb-fb-advanced-card");
+				var isOpen = $card.toggleClass("is-open").hasClass("is-open");
+				$(this).attr("aria-expanded", isOpen ? "true" : "false");
+			});
+
 			$.fbuilder.controls[ 'ffields' ].prototype.editItemEvents.call(this, evt);
+		},
+		getActiveDateFormat: function()
+		{
+			if ($("#date_format").length > 0 && $("#date_format").val())
+				return $("#date_format").val();
+			return this.dateFormat || "mm/dd/yy";
+		},
+		getInvalidEntryTimestamp: function(entryStr)
+		{
+			var firstPart = $.trim(String(entryStr || "").split("-")[0]);
+			try {
+				var d = $.datepicker.parseDate("mm/dd/yy", firstPart);
+				if (d) return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+			} catch (e) {}
+			return Number.MAX_SAFE_INTEGER;
+		},
+		sortInvalidDatesList: function(listArr)
+		{
+			var me = this;
+			var seen = {};
+			var unique = [];
+			for (var i = 0; i < listArr.length; i++)
+			{
+				var clean = $.trim(String(listArr[i] || ""));
+				if (clean !== "" && !seen[clean])
+				{
+					seen[clean] = true;
+					unique.push(clean);
+				}
+			}
+			unique.sort(function(a, b) {
+				var ta = me.getInvalidEntryTimestamp(a);
+				var tb = me.getInvalidEntryTimestamp(b);
+				if (ta !== tb) return ta - tb;
+				return a.localeCompare(b);
+			});
+			return unique;
+		},
+		parseInvalidDatesList: function(rawStr)
+		{
+			var out = [];
+			var parts = String(rawStr || "").split(",");
+			for (var i = 0; i < parts.length; i++)
+			{
+				var item = $.trim(parts[i]);
+				if (item !== "") out.push(item);
+			}
+			return this.sortInvalidDatesList(out);
+		},
+		setInvalidDatesList: function(listArr)
+		{
+			var sorted = this.sortInvalidDatesList(listArr);
+			var val = sorted.join(", ");
+			this.invalidDates = val;
+			$("#sInvalidDates").val(val).trigger("change");
+			this.renderInvalidDateChips();
+			$.fbuilder.reloadItems({'field': this});
+		},
+		renderInvalidDateChips: function()
+		{
+			var me = this;
+			var $wrap = $("#ahb_fb_invalid_chips");
+			if (!$wrap.length) return;
+			var entries = me.parseInvalidDatesList(me.invalidDates);
+			$wrap.empty();
+
+			if (entries.length === 0)
+			{
+				$wrap.removeClass("is-expanded").html('<div class="ahb-fb-invalid-empty">No blocked dates selected. Click <strong>Pick Dates</strong> to block holidays or unavailable days.</div>');
+				return;
+			}
+
+			// Show up to 16 chips (~4 rows) when collapsed so the list never exceeds 5 rows
+			var MAX_VISIBLE = 16;
+			var expanded = !!me.invalidDatesExpanded;
+			var hasOverflow = (entries.length > MAX_VISIBLE);
+			var visibleCount = (hasOverflow && !expanded) ? MAX_VISIBLE : entries.length;
+
+			$wrap.toggleClass("is-expanded", hasOverflow && expanded);
+
+			for (var i = 0; i < visibleCount; i++)
+			{
+				(function(entryText, idx) {
+					var $chip = $('<span class="ahb-fb-date-chip"></span>').text(entryText);
+					var $rm = $('<button type="button" aria-label="Remove">&times;</button>').on("click", function(evt) {
+						evt.preventDefault();
+						evt.stopPropagation();
+						var cur = me.parseInvalidDatesList(me.invalidDates);
+						cur.splice(idx, 1);
+						me.setInvalidDatesList(cur);
+					});
+					$chip.append($rm);
+					$wrap.append($chip);
+				})(entries[i], i);
+			}
+
+			if (hasOverflow)
+			{
+				var hiddenCount = entries.length - MAX_VISIBLE;
+				var $toggle = $('<button type="button" class="ahb-fb-chips-more-btn"></button>')
+					.text(expanded ? 'Show fewer \u25b4' : ('+' + hiddenCount + ' more \u25be'))
+					.on("click", function(evt) {
+						evt.preventDefault();
+						evt.stopPropagation();
+						me.invalidDatesExpanded = !me.invalidDatesExpanded;
+						me.renderInvalidDateChips();
+					});
+				$wrap.append($toggle);
+			}
+		},
+		initTotalCostHelper: function()
+		{
+			var me = this;
+			var $fmtInput = $("#sShowTotalCostFormat");
+			var $symSel   = $("#ahb_fb_cost_currency");
+			var $symCust  = $("#ahb_fb_cost_currency_custom");
+			var $posSel   = $("#ahb_fb_cost_position");
+			var $custWrap = $("#ahb_fb_cost_custom_wrap");
+			var $preview  = $("#ahb_fb_cost_preview");
+			if (!$fmtInput.length || !$symSel.length) return;
+
+			var knownSymbols = ["$", "€", "£", "¥", "₹", "CHF", "kr", "R$"];
+			var rawFmt = String(me.showTotalCostFormat || "$ {0}");
+
+			function parseFormat(fmt) {
+				var mBeforeSpace = fmt.match(/^([^\{\}\s]+)\s+\{0\}$/);
+				if (mBeforeSpace) return { mode: "before_space", sym: mBeforeSpace[1] };
+				var mBeforeTight = fmt.match(/^([^\{\}\s]+)\{0\}$/);
+				if (mBeforeTight) return { mode: "before_tight", sym: mBeforeTight[1] };
+				var mAfterSpace = fmt.match(/^\{0\}\s+([^\{\}\s]+)$/);
+				if (mAfterSpace) return { mode: "after_space", sym: mAfterSpace[1] };
+				return { mode: "custom", sym: "$" };
+			}
+
+			var parsed = parseFormat(rawFmt);
+			if ($.inArray(parsed.sym, knownSymbols) !== -1) {
+				$symSel.val(parsed.sym);
+				$symCust.val(parsed.sym).hide();
+			} else {
+				$symSel.val("__custom__");
+				$symCust.val(parsed.sym).show();
+			}
+			$posSel.val(parsed.mode);
+			$custWrap.toggle(parsed.mode === "custom");
+
+			function updatePreview(fmtStr) {
+				$preview.text(fmtStr.replace("{0}", "24.99"));
+			}
+			updatePreview(rawFmt);
+
+			function syncFromHelper() {
+				var mode = $posSel.val();
+				var symChoice = $symSel.val();
+				var sym = (symChoice === "__custom__") ? ($.trim($symCust.val()) || "$") : symChoice;
+				$symCust.toggle(symChoice === "__custom__");
+				$custWrap.toggle(mode === "custom");
+
+				var nextFmt = rawFmt;
+				if (mode === "before_space") nextFmt = sym + " {0}";
+				else if (mode === "before_tight") nextFmt = sym + "{0}";
+				else if (mode === "after_space") nextFmt = "{0} " + sym;
+				else nextFmt = $fmtInput.val() || (sym + " {0}");
+
+				$fmtInput.val(nextFmt);
+				me.showTotalCostFormat = nextFmt;
+				updatePreview(nextFmt);
+				$.fbuilder.reloadItems({'field': me});
+			}
+
+			$symSel.off("change.ahbCost").on("change.ahbCost", syncFromHelper);
+			$symCust.off("keyup.ahbCost change.ahbCost").on("keyup.ahbCost change.ahbCost", syncFromHelper);
+			$posSel.off("change.ahbCost").on("change.ahbCost", syncFromHelper);
+			$fmtInput.off("keyup.ahbCost change.ahbCost").on("keyup.ahbCost change.ahbCost", function() {
+				updatePreview($(this).val());
+			});
+		},
+		openDateRuleModal: function(targetId)
+		{
+			var me = this;
+			var df = me.getActiveDateFormat();
+			var configs = {
+				"sMinDate": {
+					title: "Configure Min Date (Lead Time)",
+					prop: "minDate",
+					allowHours: true,
+					subtitle: "Choose how soon customers are allowed to book from now, or pick a fixed earliest date.",
+					presets: [
+						{ label: "No limit", val: "", desc: "Allow past & future dates" },
+						{ label: "Current date & time", val: "0", desc: "0 (Now)" },
+						{ label: "+2 hours", val: "+2h", desc: "2h notice" },
+						{ label: "+4 hours", val: "+4h", desc: "4h notice" },
+						{ label: "+12 hours", val: "+12h", desc: "12h notice" },
+						{ label: "+24 hours", val: "+24h", desc: "24h notice" },
+						{ label: "Tomorrow", val: "+1d", desc: "+1d (Next day)" },
+						{ label: "+2 days", val: "+2d", desc: "2 days ahead" },
+						{ label: "+1 week", val: "+1w", desc: "7 days ahead" }
+					],
+					docUrl: "https://apphourbooking.dwbooster.com/blog/2021/05/12/minimum-available-time/"
+				},
+				"sMaxDate": {
+					title: "Configure Max Date (Booking Window)",
+					prop: "maxDate",
+					allowHours: false,
+					subtitle: "Limit how far into the future customers can book, or select a fixed cutoff date.",
+					presets: [
+						{ label: "No limit", val: "", desc: "Open indefinitely" },
+						{ label: "+1 week", val: "+1w", desc: "7 days ahead" },
+						{ label: "+2 weeks", val: "+2w", desc: "14 days ahead" },
+						{ label: "+1 month", val: "+1m", desc: "1 month ahead" },
+						{ label: "+2 months", val: "+2m", desc: "2 months ahead" },
+						{ label: "+3 months", val: "+3m", desc: "3 months ahead" },
+						{ label: "+6 months", val: "+6m", desc: "6 months ahead" },
+						{ label: "+1 year", val: "+1y", desc: "12 months ahead" }
+					],
+					docUrl: ""
+				},
+				"sDefaultDate": {
+					title: "Configure Default Date",
+					prop: "defaultDate",
+					allowHours: false,
+					subtitle: "Set which date is highlighted first when the booking calendar loads.",
+					presets: [
+						{ label: "Today (default)", val: "", desc: "Current date" },
+						{ label: "Tomorrow", val: "+1d", desc: "+1d" },
+						{ label: "+3 days", val: "+3d", desc: "3 days ahead" },
+						{ label: "+1 week", val: "+1w", desc: "1 week ahead" },
+						{ label: "+2 weeks", val: "+2w", desc: "2 weeks ahead" },
+						{ label: "+1 month", val: "+1m", desc: "1 month ahead" }
+					],
+					docUrl: ""
+				}
+			};
+
+			var cfg = configs[targetId];
+			if (!cfg) return;
+
+			$("#ahb-fb-date-rule-backdrop, #ahb-fb-date-rule-modal").remove();
+			var currentVal = $.trim($("#" + targetId).val() || "");
+
+			var presetsHtml = '';
+			for (var i = 0; i < cfg.presets.length; i++)
+			{
+				var p = cfg.presets[i];
+				var isAct = (currentVal === p.val);
+				presetsHtml += '<button type="button" class="ahb-fb-preset-btn'+(isAct?' is-active':'')+'" data-val="'+$.fbuilder.htmlEncode(p.val)+'">' +
+					'<span class="ahb-fb-preset-label">'+$.fbuilder.htmlEncode(p.label)+'</span>' +
+					'<span class="ahb-fb-preset-code">'+$.fbuilder.htmlEncode(p.val === "" ? "(empty)" : p.val)+'</span>' +
+				'</button>';
+			}
+
+			var unitOptions = (cfg.allowHours ? '<option value="h">Hour(s)</option>' : '') +
+				'<option value="d" selected>Day(s)</option>' +
+				'<option value="w">Week(s)</option>' +
+				'<option value="m">Month(s)</option>' +
+				'<option value="y">Year(s)</option>';
+
+			var docFooter = cfg.docUrl
+				? '<a class="ahb-fb-modal-doc-link" href="'+cfg.docUrl+'" target="_blank" rel="noopener noreferrer">Advanced cutoff rules &amp; examples &rarr;</a>'
+				: '<span></span>';
+
+			var modalHtml =
+				'<div id="ahb-fb-date-rule-backdrop" class="ahb-fb-modal-backdrop"></div>' +
+				'<div id="ahb-fb-date-rule-modal" class="ahb-fb-modal" role="dialog" aria-modal="true">' +
+					'<div class="ahb-fb-modal-head">' +
+						'<div><h3>'+cfg.title+'</h3><p>'+cfg.subtitle+'</p></div>' +
+						'<button type="button" class="ahb-fb-modal-close" aria-label="Close">&times;</button>' +
+					'</div>' +
+					'<div class="ahb-fb-modal-body">' +
+						'<div class="ahb-fb-modal-section">' +
+							'<div class="ahb-fb-modal-section-title">Quick Presets</div>' +
+							'<div class="ahb-fb-preset-grid">'+presetsHtml+'</div>' +
+						'</div>' +
+						'<div class="ahb-fb-modal-section">' +
+							'<div class="ahb-fb-modal-section-title">Custom Relative Offset</div>' +
+							'<div class="ahb-fb-offset-row">' +
+								'<select id="ahb_fb_off_sign"><option value="+" selected>+ (Future)</option><option value="-">- (Past)</option></select>' +
+								'<input type="number" id="ahb_fb_off_num" min="0" value="2" />' +
+								'<select id="ahb_fb_off_unit">'+unitOptions+'</select>' +
+								'<button type="button" class="button button-primary" id="ahb_fb_off_apply">Apply</button>' +
+							'</div>' +
+						'</div>' +
+						'<div class="ahb-fb-modal-section">' +
+							'<div class="ahb-fb-modal-section-title">Or Pick a Fixed Date <span class="ahb-fb-fmt-tag">Format: '+$.fbuilder.htmlEncode(df)+'</span></div>' +
+							'<div id="ahb_fb_fixed_datepicker" class="ahb-fb-inline-dp"></div>' +
+						'</div>' +
+					'</div>' +
+					'<div class="ahb-fb-modal-foot">' +
+						docFooter +
+						'<button type="button" class="button ahb-fb-modal-close">Close</button>' +
+					'</div>' +
+				'</div>';
+
+			$("body").append(modalHtml);
+
+			function closeModal() {
+				$("#ahb-fb-date-rule-backdrop, #ahb-fb-date-rule-modal").remove();
+				$(document).off("keydown.ahbDateRule");
+			}
+
+			function applyValue(newVal) {
+				me[cfg.prop] = newVal;
+				$("#" + targetId).val(newVal).trigger("change");
+				$.fbuilder.reloadItems({'field': me});
+				closeModal();
+			}
+
+			$("#ahb-fb-date-rule-backdrop, #ahb-fb-date-rule-modal .ahb-fb-modal-close").on("click", closeModal);
+			$(document).on("keydown.ahbDateRule", function(e) {
+				if (e.key === "Escape") closeModal();
+			});
+
+			$("#ahb-fb-date-rule-modal .ahb-fb-preset-btn").on("click", function() {
+				applyValue($(this).attr("data-val"));
+			});
+
+			$("#ahb_fb_off_apply").on("click", function() {
+				var sign = $("#ahb_fb_off_sign").val() || "+";
+				var num  = parseInt($("#ahb_fb_off_num").val(), 10);
+				var unit = $("#ahb_fb_off_unit").val() || "d";
+				if (isNaN(num) || num < 0) num = 0;
+				var result = (num === 0) ? "0" : (sign + num + unit);
+				applyValue(result);
+			});
+
+			var initFixedDate = null;
+			if (currentVal && !/^[+-]?\d/.test(currentVal)) {
+				try { initFixedDate = $.datepicker.parseDate(df, currentVal); } catch(e) { initFixedDate = null; }
+			}
+
+			$("#ahb_fb_fixed_datepicker").datepicker({
+				dateFormat: df,
+				defaultDate: initFixedDate,
+				changeMonth: true,
+				changeYear: true,
+				onSelect: function(dateText) {
+					applyValue(dateText);
+				}
+			});
+			if (initFixedDate) {
+				$("#ahb_fb_fixed_datepicker").datepicker("setDate", initFixedDate);
+			}
+		},
+		openInvalidDatesModal: function()
+		{
+			var me = this;
+			$("#ahb-fb-invalid-backdrop, #ahb-fb-invalid-modal").remove();
+
+			var mode = "single";
+			var rangeStart = null;
+
+			function parseDateMDY(str) {
+				try { return $.datepicker.parseDate("mm/dd/yy", $.trim(str)); } catch(e) { return null; }
+			}
+
+			function formatMDY(dObj) {
+				return $.datepicker.formatDate("mm/dd/yy", dObj);
+			}
+
+			function isDateBlocked(dObj) {
+				var t = new Date(dObj.getFullYear(), dObj.getMonth(), dObj.getDate()).getTime();
+				var entries = me.parseInvalidDatesList(me.invalidDates);
+				for (var i = 0; i < entries.length; i++)
+				{
+					var parts = entries[i].split("-");
+					if (parts.length === 2)
+					{
+						var d1 = parseDateMDY(parts[0]);
+						var d2 = parseDateMDY(parts[1]);
+						if (d1 && d2)
+						{
+							var t1 = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate()).getTime();
+							var t2 = new Date(d2.getFullYear(), d2.getMonth(), d2.getDate()).getTime();
+							if (t >= Math.min(t1, t2) && t <= Math.max(t1, t2)) return true;
+						}
+					}
+					else
+					{
+						var ds = parseDateMDY(entries[i]);
+						if (ds)
+						{
+							var ts = new Date(ds.getFullYear(), ds.getMonth(), ds.getDate()).getTime();
+							if (t === ts) return true;
+						}
+					}
+				}
+				return false;
+			}
+
+			var modalHtml =
+				'<div id="ahb-fb-invalid-backdrop" class="ahb-fb-modal-backdrop"></div>' +
+				'<div id="ahb-fb-invalid-modal" class="ahb-fb-modal" role="dialog" aria-modal="true">' +
+					'<div class="ahb-fb-modal-head">' +
+						'<div><h3>Select Invalid / Blocked Dates</h3><p>Dates are automatically formatted as <code>mm/dd/yyyy</code> (or <code>mm/dd/yyyy-mm/dd/yyyy</code> for ranges).</p></div>' +
+						'<button type="button" class="ahb-fb-modal-close" aria-label="Close">&times;</button>' +
+					'</div>' +
+					'<div class="ahb-fb-modal-body">' +
+						'<div class="ahb-fb-inv-mode-bar">' +
+							'<div class="ahb-fb-mode-switch">' +
+								'<button type="button" class="ahb-fb-mode-btn is-active" data-mode="single">Single Dates</button>' +
+								'<button type="button" class="ahb-fb-mode-btn" data-mode="range">Date Range</button>' +
+							'</div>' +
+							'<span id="ahb_fb_inv_hint" class="ahb-fb-inv-hint">Click any date to block or unblock it.</span>' +
+						'</div>' +
+						'<div id="ahb_fb_invalid_datepicker" class="ahb-fb-inline-dp"></div>' +
+						'<div class="ahb-fb-modal-section" style="margin-top:12px;">' +
+							'<div class="ahb-fb-modal-section-title" style="display:flex;justify-content:space-between;align-items:center;">' +
+								'<span>Blocked Entries (<span id="ahb_fb_inv_count">0</span>)</span>' +
+								'<button type="button" class="ahb-fb-clear-link" id="ahb_fb_inv_clear">Clear all</button>' +
+							'</div>' +
+							'<div id="ahb_fb_inv_modal_chips" class="ahb-fb-date-chips"></div>' +
+						'</div>' +
+					'</div>' +
+					'<div class="ahb-fb-modal-foot">' +
+						'<span class="ahb-help-text" style="margin:0;">Changes apply live to the calendar.</span>' +
+						'<button type="button" class="button button-primary ahb-fb-modal-close">Done</button>' +
+					'</div>' +
+				'</div>';
+
+			$("body").append(modalHtml);
+
+			function closeModal() {
+				$("#ahb-fb-invalid-backdrop, #ahb-fb-invalid-modal").remove();
+				$(document).off("keydown.ahbInvModal");
+			}
+
+			function refreshModalChips() {
+				var entries = me.parseInvalidDatesList(me.invalidDates);
+				$("#ahb_fb_inv_count").text(entries.length);
+				var $box = $("#ahb_fb_inv_modal_chips").empty();
+				if (entries.length === 0)
+				{
+					$box.html('<span class="ahb-help-text" style="margin:0;">No blocked dates selected yet.</span>');
+				}
+				else
+				{
+					for (var i = 0; i < entries.length; i++)
+					{
+						(function(entryText, idx) {
+							var $chip = $('<span class="ahb-fb-date-chip"></span>').text(entryText);
+							var $rm = $('<button type="button" aria-label="Remove">&times;</button>').on("click", function() {
+								var cur = me.parseInvalidDatesList(me.invalidDates);
+								cur.splice(idx, 1);
+								me.setInvalidDatesList(cur);
+								refreshModalChips();
+								$("#ahb_fb_invalid_datepicker").datepicker("refresh");
+							});
+							$chip.append($rm);
+							$box.append($chip);
+						})(entries[i], i);
+					}
+				}
+			}
+
+			$("#ahb-fb-invalid-backdrop, #ahb-fb-invalid-modal .ahb-fb-modal-close").on("click", closeModal);
+			$(document).on("keydown.ahbInvModal", function(e) {
+				if (e.key === "Escape") closeModal();
+			});
+
+			$("#ahb-fb-invalid-modal .ahb-fb-mode-btn").on("click", function() {
+				mode = $(this).attr("data-mode");
+				rangeStart = null;
+				$("#ahb-fb-invalid-modal .ahb-fb-mode-btn").removeClass("is-active");
+				$(this).addClass("is-active");
+				$("#ahb_fb_inv_hint").text(
+					mode === "range"
+						? "Click a start date, then click an end date."
+						: "Click any date to block or unblock it."
+				);
+				$("#ahb_fb_invalid_datepicker").datepicker("refresh");
+			});
+
+			$("#ahb_fb_inv_clear").on("click", function() {
+				rangeStart = null;
+				me.setInvalidDatesList([]);
+				refreshModalChips();
+				$("#ahb_fb_invalid_datepicker").datepicker("refresh");
+			});
+
+			$("#ahb_fb_invalid_datepicker").datepicker({
+				dateFormat: "mm/dd/yy",
+				changeMonth: true,
+				changeYear: true,
+				beforeShowDay: function(d) {
+					var cls = [];
+					if (isDateBlocked(d)) cls.push("ahb-fb-dp-blocked");
+					if (rangeStart && d.getFullYear() === rangeStart.getFullYear() && d.getMonth() === rangeStart.getMonth() && d.getDate() === rangeStart.getDate()) {
+						cls.push("ahb-fb-dp-range-start");
+					}
+					return [true, cls.join(" ")];
+				},
+				onSelect: function(dateText) {
+					var picked = parseDateMDY(dateText);
+					if (!picked) return;
+					var cur = me.parseInvalidDatesList(me.invalidDates);
+					if (mode === "single")
+					{
+						var existingIdx = $.inArray(dateText, cur);
+						if (existingIdx !== -1)
+							cur.splice(existingIdx, 1);
+						else
+							cur.push(dateText);
+						me.setInvalidDatesList(cur);
+					}
+					else
+					{
+						if (!rangeStart)
+						{
+							rangeStart = picked;
+							$("#ahb_fb_inv_hint").text("Start: " + formatMDY(rangeStart) + " — now click the end date.");
+						}
+						else
+						{
+							var d1 = rangeStart;
+							var d2 = picked;
+							if (d1 > d2) { var tmp = d1; d1 = d2; d2 = tmp; }
+							var rangeStr = (formatMDY(d1) === formatMDY(d2)) ? formatMDY(d1) : (formatMDY(d1) + "-" + formatMDY(d2));
+							if ($.inArray(rangeStr, cur) === -1) cur.push(rangeStr);
+							rangeStart = null;
+							$("#ahb_fb_inv_hint").text("Range added! Click a start date to add another range.");
+							me.setInvalidDatesList(cur);
+						}
+					}
+					refreshModalChips();
+					setTimeout(function() {
+						$("#ahb_fb_invalid_datepicker").datepicker("refresh");
+						$("#ahb_fb_invalid_datepicker .ui-state-active").removeClass("ui-state-active");
+					}, 10);
+				}
+			});
+
+			refreshModalChips();
 		},		  	    
 		formattime:function(t)
 		{
@@ -721,80 +1326,196 @@ $.extend(
         },
 		showSpecialDataInstance: function() 
 		{    
-			var str = "", e   = $( '#field' + this.form_identifier + '-' + this.index + ' .fieldCalendar'+this.name ),dayNames  = $.datepicker.regional[""].dayNames;
-			str += '<div class="choicesSet services"><label>Services [<a class="helpfbuilder" text="Add the services offered:\n\n.Name: The service name\n\n.Price: Price number only, without currency symbol or code\n\n.Capacity: For example the number of persons can book/attend the same service at the same time, default is 1\n\n.Duration: The service duration, example 30 mins\n\n.Padding: The padding time is a period before and/or after the appointment not used for other bookings. It can be used for prep for next appointment, travel, clean-up or a snack/bathroom break.">help?</a>]</label>';
+			var str = "", dayNames = $.datepicker.regional[""].dayNames;
+			var shortDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+			// 1. SERVICES CARD
+			str += '<div class="ahb-fb-card-group choicesSet services">';
+			str += '<div class="ahb-fb-group-header">' +
+				'<span class="ahb-fb-group-title">Services <a class="helpfbuilder" text="Add the services offered:\n\n.Name: The service name\n\n.Price: Price number only, without currency symbol or code\n\n.Capacity: For example the number of persons can book/attend the same service at the same time, default is 1\n\n.Duration: The service duration, example 30 mins\n\n.Padding: The padding time is a period before and/or after the appointment not used for other bookings. It can be used for prep for next appointment, travel, clean-up or a snack/bathroom break.">?</a></span>' +
+				'<button type="button" class="button button-small ahb-fb-add-service"><span class="dashicons dashicons-plus-alt2"></span> Add Service</button>' +
+			'</div>';
+
 			for (var i=0;i<this.services.length;i++)
 			{
-			    str += '<div class="choicesEdit" style="background:#ddd">';
-			    str += '<div><div class="labelN">Name</div><div class="labelP">Price</div><div class="labelC">Capacity</div><div class="clearer"></div></div>';
-			    str += '<input class="service_name" i="'+i+'" type="text" name="sService'+this.name+'" id="sService'+this.name+'" value="'+$.fbuilder.htmlEncode(this.services[i].name)+'"/><input class="service_price" i="'+i+'" type="text" name="sService'+this.name+'P'+i+'" id="sService'+this.name+'P'+i+'" value="'+$.fbuilder.htmlEncode(this.services[i].price)+'"/>';
-			    str += '<input class="service_capacity" i="'+i+'" type="text" name="sService'+this.name+'C'+i+'" id="sService'+this.name+'C'+i+'" value="'+$.fbuilder.htmlEncode(((parseInt(this.services[i].capacity)>0)?this.services[i].capacity:"1"))+'"/>';
-			    str += '<div><div class="labelahb">Duration</div><div >Padding time before and after</div><div class="clearer"></div></div>';
-			    str += '<select class="service_duration" i="'+i+'" name="sService'+this.name+'D'+i+'" id="sService'+this.name+'D'+i+'">';
+			    str += '<div class="choicesEdit ahb-fb-service-card">';
+			    str += '<div class="ahb-fb-service-top">' +
+			        '<div class="ahb-fb-service-name-wrap"><label>Service Name</label><input class="service_name" i="'+i+'" type="text" name="sService'+this.name+'" id="sService'+this.name+'_'+i+'" value="'+$.fbuilder.htmlEncode(this.services[i].name)+'"/></div>' +
+			        '<div class="ahb-fb-service-actions">' +
+			            '<button type="button" class="choice_up ahb-fb-mini-btn" i="'+i+'" title="Move up"'+(i===0?' disabled':'')+'><span class="dashicons dashicons-arrow-up-alt2"></span></button>' +
+			            '<button type="button" class="choice_down ahb-fb-mini-btn" i="'+i+'" n="'+(this.services.length-1)+'" title="Move down"'+(i===this.services.length-1?' disabled':'')+'><span class="dashicons dashicons-arrow-down-alt2"></span></button>' +
+			            '<button type="button" class="choice_add ahb-fb-mini-btn" i="'+i+'" title="Duplicate service"><span class="dashicons dashicons-admin-page"></span></button>' +
+			            '<button type="button" class="choice_remove ahb-fb-mini-btn is-danger" i="'+i+'" title="Remove service"'+(this.services.length<=1?' disabled':'')+'><span class="dashicons dashicons-trash"></span></button>' +
+			        '</div>' +
+			    '</div>';
+
+			    str += '<div class="ahb-fb-grid-3">';
+			    str += '<div><label>Price</label><input class="service_price" i="'+i+'" type="text" name="sService'+this.name+'P'+i+'" id="sService'+this.name+'P'+i+'" value="'+$.fbuilder.htmlEncode(this.services[i].price)+'"/></div>';
+			    str += '<div><label>Capacity</label><input class="service_capacity" i="'+i+'" type="text" name="sService'+this.name+'C'+i+'" id="sService'+this.name+'C'+i+'" value="'+$.fbuilder.htmlEncode(((parseInt(this.services[i].capacity)>0)?this.services[i].capacity:"1"))+'"/></div>';
+			    str += '<div><label>Duration</label><select class="service_duration" i="'+i+'" name="sService'+this.name+'D'+i+'" id="sService'+this.name+'D'+i+'">';
 			    for (var j=1;j<15;j++)
 			        str += '<option value="'+(j)+'" '+((this.services[i].duration==j)?"selected":"")+'>'+(j)+' min</option>';
 			    for (var j=3;j<=24*12;j++)
 			        str += '<option value="'+(5*j)+'" '+((this.services[i].duration==5*j)?"selected":"")+'>'+(5*j)+' min</option>';    
-			    str += '</select>';
-			    str += '<select class="service_paddingbefore" i="'+i+'" name="sService'+this.name+'before'+i+'" id="sService'+this.name+'before'+i+'">';
+			    str += '</select></div>';
+			    str += '</div>';
+
+			    str += '<div class="ahb-fb-grid-2" style="margin-top:8px;">';
+			    str += '<div><label>Padding Before</label><select class="service_paddingbefore" i="'+i+'" name="sService'+this.name+'before'+i+'" id="sService'+this.name+'before'+i+'">';
 			    for (var j=0;j<=6*12;j++)
 			        str += '<option value="'+(5*j)+'" '+((this.services[i].pb==5*j)?"selected":"")+'>'+(5*j)+' min</option>';
 			    for (var j=7;j<=12;j++)
 			        str += '<option value="'+(60*j)+'" '+((this.services[i].pb==60*j)?"selected":"")+'>'+(j)+' hours</option>';        
-			    str += '</select>';
-			    str += '<select class="service_paddingafter" i="'+i+'" name="sService'+this.name+'after'+i+'" id="sService'+this.name+'after'+i+'">';
+			    str += '</select></div>';
+			    str += '<div><label>Padding After</label><select class="service_paddingafter" i="'+i+'" name="sService'+this.name+'after'+i+'" id="sService'+this.name+'after'+i+'">';
 			    for (var j=0;j<=6*12;j++)
 			        str += '<option value="'+(5*j)+'" '+((this.services[i].pa==5*j)?"selected":"")+'>'+(5*j)+' min</option>';
 			    for (var j=7;j<=12;j++)
 			        str += '<option value="'+(60*j)+'" '+((this.services[i].pa==60*j)?"selected":"")+'>'+(j)+' hours</option>';        
-			    str += '</select>';
-			    str += '<div>Open hours<br /><select class="service_openhours" i="'+i+'" ></select></div>';
-			    str += '<a class="choice_down ui-icon ui-icon-arrowthick-1-s" i="'+i+'" n="'+(this.services.length-1)+'" title="Down"></a><a class="choice_up ui-icon ui-icon-arrowthick-1-n" i="'+i+'" title="Up"></a><a class="choice_add ui-icon ui-icon-circle-plus" i="'+i+'" title="Add another choice."></a><a class="choice_remove ui-icon ui-icon-circle-minus" i="'+i+'" title="Delete this choice."></a><hr /></div>';
+			    str += '</select></div>';
+			    str += '</div>';
+
+			    str += '<div style="margin-top:8px;"><label>Open hours</label><select class="service_openhours" i="'+i+'" ></select></div>';
+			    str += '</div>';
 			}
-			str += '<div><input type="checkbox"  name="sBSlotsCheckbox" id="sBSlotsCheckbox" '+((this.bSlotsCheckbox)?"checked":"")+'/> Generate time slots automatically based on service duration';
-			str += '<div id="sBSlotsDiv" style="display:'+((this.bSlotsCheckbox)?"none":"block")+'">Generate slots every <select class="BSlots" name="sBSlots" id="sBSlots">';
+
+			str += '<div class="ahb-fb-setting-row"><label class="ahb-fb-check-row"><input type="checkbox" name="sBSlotsCheckbox" id="sBSlotsCheckbox" '+((this.bSlotsCheckbox)?"checked":"")+'/> <span>Generate time slots automatically based on service duration</span></label>';
+			str += '<div id="sBSlotsDiv" class="ahb-fb-subbox" style="display:'+((this.bSlotsCheckbox)?"none":"block")+'"><label>Generate slots every</label> <select class="BSlots" name="sBSlots" id="sBSlots">';
 			for (var j=1;j<=24*12;j++)
 			    str += '<option value="'+(5*j)+'" '+((this.bSlots==5*j)?"selected":"")+'>'+(5*j)+' min</option>';    
 		    str += '</select></div></div>';
-			str += '<div id="sBUsedSlotsDiv"><input type="checkbox"  name="sUsedSlotsCheckbox" id="sUsedSlotsCheckbox" '+((this.usedSlotsCheckbox)?"checked":"")+'/> Show used slots</div>';
-			str += '<div><input type="checkbox"  name="sEmptySelectCheckbox" id="sEmptySelectCheckbox" '+((this.emptySelectCheckbox)?"checked":"")+'/> Make user choose service before display times';
+
+			str += '<div id="sBUsedSlotsDiv" class="ahb-fb-setting-row"><label class="ahb-fb-check-row"><input type="checkbox" name="sUsedSlotsCheckbox" id="sUsedSlotsCheckbox" '+((this.usedSlotsCheckbox)?"checked":"")+'/> <span>Show used slots</span></label></div>';
+
+			str += '<div class="ahb-fb-setting-row"><label class="ahb-fb-check-row"><input type="checkbox" name="sEmptySelectCheckbox" id="sEmptySelectCheckbox" '+((this.emptySelectCheckbox)?"checked":"")+'/> <span>Make user choose service before displaying times</span></label>';
 			if (typeof apphourbk_cmadmin !== 'undefined')
-			    str += '<div><input type="checkbox"  name="sAvoidOverlaping" id="sAvoidOverlaping" '+((this.avoidOverlaping)?"checked":"")+'/> Avoid overlaping between services [<a class="helpfbuilder" text="If checked only one service will used for each time-slot. If un-checked each time-slot availability will be calculated separately for each service.">help?</a>]</div>';
-			str += '<div id="sEmptySelectDiv" style="display:'+((this.emptySelectCheckbox)?"block":"none")+'">Text ';			   
-		    str += '<input type="text" name="sEmptySelect" id="sEmptySelect" value="'+this.emptySelect+'"></div></div>';
+			    str += '<label class="ahb-fb-check-row" style="margin-top:6px;"><input type="checkbox" name="sAvoidOverlaping" id="sAvoidOverlaping" '+((this.avoidOverlaping)?"checked":"")+'/> <span>Avoid overlapping between services <a class="helpfbuilder" text="If checked only one service will used for each time-slot. If un-checked each time-slot availability will be calculated separately for each service.">?</a></span></label>';
+			str += '<div id="sEmptySelectDiv" class="ahb-fb-subbox" style="display:'+((this.emptySelectCheckbox)?"block":"none")+'"><label>Placeholder Text</label><input type="text" class="large" name="sEmptySelect" id="sEmptySelect" value="'+$.fbuilder.htmlEncode(this.emptySelect)+'"></div></div>';
 			str += '</div>';
-			str += '<div class="choicesSet openhours"><label>Open hours: Default [<a class="helpfbuilder" text="Open hours for all dates, for each weekday or specific date. Examples: \n\n - For all days: All days from 08:00 to 17:00 hours. \n\n - For specific weekdays: Mondays from 08:00 to 17:00 hours. \n\n - For specific dates: 27/12/2018 from 08:00 to 10:00 hours.">help?</a>]</label>';
+
+			// 2. OPEN HOURS / AVAILABILITY CARD
+			str += '<div class="ahb-fb-card-group choicesSet openhours">';
+			str += '<div class="ahb-fb-group-header"><span class="ahb-fb-group-title">Open Hours &amp; Availability <a class="helpfbuilder" text="Open hours for all dates, for each weekday or specific date. Examples: \n\n - For all days: All days from 08:00 to 17:00 hours. \n\n - For specific weekdays: Mondays from 08:00 to 17:00 hours. \n\n - For specific dates: 27/12/2018 from 08:00 to 10:00 hours.">?</a></span></div>';
 			str += '<div id="openHoursSection"></div>';
 			if (typeof apphourbk_cmadmin !== 'undefined')
-			    str += '<input type="button" class="addOpenHours" value="Add Special Open Hours">';
+			    str += '<input type="button" class="button addOpenHours" value="Add Special Open Hours">';
 			str += '</div>';
-			str += '<div class="working_dates"><label>Working dates </label><br /><input name="sWD0" id="sWD0" value="0" type="checkbox" '+((this.working_dates[0])?"checked":"")+'/>Su<input name="sWD1" id="sWD1" value="1" type="checkbox" '+((this.working_dates[1])?"checked":"")+'/>Mo<input name="sWD2" id="sWD2" value="2" type="checkbox" '+((this.working_dates[2])?"checked":"")+'/>Tu<input name="sWD3" id="sWD3" value="3" type="checkbox" '+((this.working_dates[3])?"checked":"")+'/>We<input name="sWD4" id="sWD4" value="4" type="checkbox" '+((this.working_dates[4])?"checked":"")+'/>Th<input name="sWD5" id="sWD5" value="5" type="checkbox" '+((this.working_dates[5])?"checked":"")+'/>Fr<input name="sWD6" id="sWD6" value="6" type="checkbox" '+((this.working_dates[6])?"checked":"")+'/>Sa</div>';
+
+			// 3. WORKING DAYS CARD
+			str += '<div class="ahb-fb-card-group">';
+			str += '<div class="ahb-fb-group-header"><span class="ahb-fb-group-title">Working Days</span></div>';
+			str += '<div class="working_dates ahb-fb-days-grid">';
+			for (var dIdx=0; dIdx<7; dIdx++)
+			{
+				var isChecked = !!this.working_dates[dIdx];
+				str += '<label class="ahb-fb-day-pill'+(isChecked?' is-active':'')+'" for="sWD'+dIdx+'">' +
+					'<input name="sWD'+dIdx+'" id="sWD'+dIdx+'" value="'+dIdx+'" type="checkbox" '+(isChecked?'checked':'')+'/>' +
+					'<span>'+shortDays[dIdx]+'</span>' +
+				'</label>';
+			}
+			str += '</div></div>';
+
+			// 4. CALENDAR RULES & DISPLAY CARD
+			str += '<div class="ahb-fb-card-group">';
+			str += '<div class="ahb-fb-group-header"><span class="ahb-fb-group-title">Calendar Rules &amp; Display</span></div>';
 			var sfirst = "";
 			for (var i=0;i<7;i++)
 				sfirst += '<option value="'+i+'" '+((i==this.firstDay)?"selected":"")+'>'+dayNames[i]+'</option>';
-			str += '<div><label>First Date</label><br /><label><select name="sFirstDay" id="sFirstDay">'+sfirst+'</select></div>';
 			var snumberOfM = "";
 			for (var i=1;i<=12;i++)
 				snumberOfM += '<option value="'+i+'" '+((i==this.numberOfMonths)?"selected":"")+'>'+i+'</option>';
-			str += '<div><label>Military Time</label><br /><label><select name="sMilitaryTime" id="sMilitaryTime"><option value="1" '+((1==this.militaryTime)?"selected":"")+'>Yes (24 hours)</option><option value="0" '+((1!=this.militaryTime)?"selected":"")+'>No (12 hours AM/PM)</option></select></div>';
-            str += '<div><label>Number of months</label><br /><label><select name="sNumberOfMonths" id="sNumberOfMonths">'+snumberOfM+'</select></div>';
 			var snumberOfApp = "";
 			for (var i=0;i<=300;i++)
 				snumberOfApp += '<option value="'+i+'" '+((i==this.maxNumberOfApp)?"selected":"")+'>'+((i==0)?"Unlimited":i)+'</option>';
-			str += '<div><label>Max number of appointments</label><br /><label><select name="sMaxNumberOfApp" id="sMaxNumberOfApp">'+snumberOfApp+'</select></div>';
-			str += '<div><label>Default date [<a class="helpfbuilder" text="You can put one of the following type of values into this field:\n\nEmpty: Leave empty for current date.\n\nDate: A Fixed date with the same date format indicated in the &quot;Date Format&quot; drop-down field.\n\nNumber: A number of days from today. For example 2 represents two days from today and -1 represents yesterday.\n\nString: A smart text indicating a relative date. Relative dates must contain value (number) and period pairs; valid periods are &quot;y&quot; for years, &quot;m&quot; for months, &quot;w&quot; for weeks, and &quot;d&quot; for days. For example, &quot;+1m +7d&quot; represents one month and seven days from today.">help?</a>]</label><br /><input class="medium" name="sDefaultDate" id="sDefaultDate" value="'+$.fbuilder.htmlEncode(this.defaultDate)+'" /></div>';
-			str += '<div id="sdMindate"><label>Min date [<a class="helpfbuilder" text="You can put one of the following type of values into this field:\n\nEmpty: No min Date.\n\nDate: A Fixed date with the same date format indicated in the &quot;Date Format&quot; drop-down field.\n\nNumber: A number of days from today. For example 2 represents two days from today and -1 represents yesterday.\n\nString: A smart text indicating a relative date. Relative dates must contain value (number) and period pairs; valid periods are &quot;y&quot; for years, &quot;m&quot; for months, &quot;w&quot; for weeks, &quot;d&quot; for days, and &quot;h&quot; for hours. For example, &quot;+1m +7d&quot; represents one month and seven days from today.">help?</a>] [<a class="helpfbuilderfont"  href="https://apphourbooking.dwbooster.com/blog/2021/05/12/minimum-available-time/" target="_blank">Samples</a>]</label> <br /><input class="medium" name="sMinDate" id="sMinDate" value="'+$.fbuilder.htmlEncode(this.minDate)+'" /></div>';
-			str += '<div id="sdMaxdate"><label>Max date [<a class="helpfbuilder" text="You can put one of the following type of values into this field:\n\nEmpty: No max Date.\n\nDate: A Fixed date with the same date format indicated in the &quot;Date Format&quot; drop-down field.\n\nNumber: A number of days from today. For example 2 represents two days from today and -1 represents yesterday.\n\nString: A smart text indicating a relative date. Relative dates must contain value (number) and period pairs; valid periods are &quot;y&quot; for years, &quot;m&quot; for months, &quot;w&quot; for weeks, and &quot;d&quot; for days. For example, &quot;+1m +7d&quot; represents one month and seven days from today.">help?</a>]</label><br /><input class="medium" name="sMaxDate" id="sMaxDate" value="'+$.fbuilder.htmlEncode(this.maxDate)+'" /></div>';
-            str += '<div id="sdInvalidDates"><label>Invalid Dates [<a class="helpfbuilder" text="To define some dates as invalid, enter the dates with the format: mm/dd/yyyy separated by comma; for example: 12/31/2014,02/20/2014 or by hyphen for intervals; for example: 12/20/2014-12/28/2014 ">help?</a>]</label><br /><textarea class="large" name="sInvalidDates" id="sInvalidDates" />'+$.fbuilder.htmlEncode(this.invalidDates)+'</textarea></div>';
-            str += '<div><input type="checkbox" name="sShowDropdown" id="sShowDropdown" '+((this.showDropdown)?"checked":"")+'/><label>Show Dropdown Year and Month</label><div id="divdropdownRange" style="display:'+((this.showDropdown)?"":"none")+'">Year Range [<a class="helpfbuilder" text="The range of years displayed in the year drop-down: either relative to today\'s year (&quot;-nn:+nn&quot;), absolute (&quot;nnnn:nnnn&quot;), or combinations of these formats (&quot;nnnn:-nn&quot;)">help?</a>]: <input type="text" name="sDropdownRange" id="sDropdownRange" value="'+$.fbuilder.htmlEncode(this.dropdownRange)+'"/></div></div>';
-			str += '<div><input type="checkbox" name="sShowEndTime" id="sShowEndTime" '+((this.showEndTime)?"checked":"")+'/><label>Show end time [<a class="helpfbuilder" text="If enabled it will display the end time for each time-slot based in the duration of the selected service.">help?</a>]</label></div>';
-			str += '<div><input type="checkbox" name="sShowTotalCost" id="sShowTotalCost" '+((this.showTotalCost)?"checked":"")+'/><label>Show Total Cost</label><div id="divTotalCostFormat" style="display:'+((this.showTotalCost)?"":"none")+'">Total cost format [<a class="helpfbuilder" text="The string {0} will be replaced with the calculated cost. Keep the {0} reference. You can edit the currency symbol or add additional text.">help?</a>]: <input type="text" name="sShowTotalCostFormat" id="sShowTotalCostFormat" value="'+$.fbuilder.htmlEncode(this.showTotalCostFormat)+'"/></div></div>';
+
+			str += '<div class="ahb-fb-grid-2">';
+			str += '<div><label for="sFirstDay">First Day of Week</label><select class="large" name="sFirstDay" id="sFirstDay">'+sfirst+'</select></div>';
+			str += '<div><label for="sMilitaryTime">Time Format</label><select class="large" name="sMilitaryTime" id="sMilitaryTime"><option value="1" '+((1==this.militaryTime)?"selected":"")+'>24 hours (14:00)</option><option value="0" '+((1!=this.militaryTime)?"selected":"")+'>12 hours (2:00 PM)</option></select></div>';
+            str += '<div><label for="sNumberOfMonths">Months Displayed</label><select class="large" name="sNumberOfMonths" id="sNumberOfMonths">'+snumberOfM+'</select></div>';
+			str += '<div><label for="sMaxNumberOfApp">Max Appointments</label><select class="large" name="sMaxNumberOfApp" id="sMaxNumberOfApp">'+snumberOfApp+'</select></div>';
+			str += '<div><label for="sDefaultDate">Default Date <a class="helpfbuilder" text="You can put one of the following type of values into this field:\n\nEmpty: Leave empty for current date.\n\nDate: A Fixed date with the same date format indicated in the &quot;Date Format&quot; drop-down field.\n\nNumber: A number of days from today. For example 2 represents two days from today and -1 represents yesterday.\n\nString: A smart text indicating a relative date. Relative dates must contain value (number) and period pairs; valid periods are &quot;y&quot; for years, &quot;m&quot; for months, &quot;w&quot; for weeks, and &quot;d&quot; for days. For example, &quot;+1m +7d&quot; represents one month and seven days from today.">?</a></label><div class="ahb-fb-input-with-btn"><input type="text" class="large" name="sDefaultDate" id="sDefaultDate" placeholder="Today" value="'+$.fbuilder.htmlEncode(this.defaultDate)+'" /><button type="button" class="ahb-fb-mini-btn ahb-fb-date-helper-btn" data-target="sDefaultDate" title="Choose preset or date"><span class="dashicons dashicons-calendar-alt"></span></button></div></div>';
+			str += '<div id="sdMindate"><label for="sMinDate">Min Date <a class="helpfbuilder" text="You can put one of the following type of values into this field:\n\nEmpty: No min Date.\n\nDate: A Fixed date with the same date format indicated in the &quot;Date Format&quot; drop-down field.\n\nNumber: A number of days from today. For example 2 represents two days from today and -1 represents yesterday.\n\nString: A smart text indicating a relative date. Relative dates must contain value (number) and period pairs; valid periods are &quot;y&quot; for years, &quot;m&quot; for months, &quot;w&quot; for weeks, and &quot;d&quot; for days, and &quot;h&quot; for hours. For example, &quot;+1m +7d&quot; represents one month and seven days from today.">?</a></label><div class="ahb-fb-input-with-btn"><input type="text" class="large" name="sMinDate" id="sMinDate" placeholder="e.g. 0 or +2h" value="'+$.fbuilder.htmlEncode(this.minDate)+'" /><button type="button" class="ahb-fb-mini-btn ahb-fb-date-helper-btn" data-target="sMinDate" title="Choose preset or date"><span class="dashicons dashicons-calendar-alt"></span></button></div></div>';
+			str += '<div id="sdMaxdate"><label for="sMaxDate">Max Date <a class="helpfbuilder" text="You can put one of the following type of values into this field:\n\nEmpty: No max Date.\n\nDate: A Fixed date with the same date format indicated in the &quot;Date Format&quot; drop-down field.\n\nNumber: A number of days from today. For example 2 represents two days from today and -1 represents yesterday.\n\nString: A smart text indicating a relative date. Relative dates must contain value (number) and period pairs; valid periods are &quot;y&quot; for years, &quot;m&quot; for months, &quot;w&quot; for weeks, and &quot;d&quot; for days. For example, &quot;+1m +7d&quot; represents one month and seven days from today.">?</a></label><div class="ahb-fb-input-with-btn"><input type="text" class="large" name="sMaxDate" id="sMaxDate" placeholder="No limit" value="'+$.fbuilder.htmlEncode(this.maxDate)+'" /><button type="button" class="ahb-fb-mini-btn ahb-fb-date-helper-btn" data-target="sMaxDate" title="Choose preset or date"><span class="dashicons dashicons-calendar-alt"></span></button></div></div>';
+			str += '</div>';
+
+            str += '<div id="sdInvalidDates" class="ahb-fb-setting-row" style="margin-top:10px;">' +
+                '<div class="ahb-fb-label-row">' +
+                    '<label>Invalid / Blocked Dates <a class="helpfbuilder" text="Block specific dates or date ranges (holidays, closures) so customers cannot book them.">?</a></label>' +
+                    '<button type="button" class="button button-small ahb-fb-pick-invalid-btn"><span class="dashicons dashicons-calendar-alt"></span> Pick Dates</button>' +
+                '</div>' +
+                '<textarea name="sInvalidDates" id="sInvalidDates" style="display:none;">'+$.fbuilder.htmlEncode(this.invalidDates)+'</textarea>' +
+                '<div id="ahb_fb_invalid_chips" class="ahb-fb-date-chips"></div>' +
+            '</div>';
+
+            str += '<div class="ahb-fb-setting-row"><label class="ahb-fb-check-row"><input type="checkbox" name="sShowDropdown" id="sShowDropdown" '+((this.showDropdown)?"checked":"")+'/> <span>Show Dropdown Year and Month</span></label><div id="divdropdownRange" class="ahb-fb-subbox" style="display:'+((this.showDropdown)?"":"none")+'"><label>Year Range <a class="helpfbuilder" text="The range of years displayed in the year drop-down: either relative to today\'s year (&quot;-nn:+nn&quot;), absolute (&quot;nnnn:nnnn&quot;), or combinations of these formats (&quot;nnnn:-nn&quot;)">?</a></label><input type="text" class="large" name="sDropdownRange" id="sDropdownRange" value="'+$.fbuilder.htmlEncode(this.dropdownRange)+'"/></div></div>';
+			str += '<div class="ahb-fb-setting-row"><label class="ahb-fb-check-row"><input type="checkbox" name="sShowEndTime" id="sShowEndTime" '+((this.showEndTime)?"checked":"")+'/> <span>Show end time <a class="helpfbuilder" text="If enabled it will display the end time for each time-slot based in the duration of the selected service.">?</a></span></label></div>';
+
+			str += '<div class="ahb-fb-setting-row">' +
+                '<label class="ahb-fb-check-row"><input type="checkbox" name="sShowTotalCost" id="sShowTotalCost" '+((this.showTotalCost)?"checked":"")+'/> <span>Show Total Cost</span></label>' +
+                '<div id="divTotalCostFormat" class="ahb-fb-subbox" style="display:'+((this.showTotalCost)?"":"none")+'">' +
+                    '<div class="ahb-fb-cost-header">' +
+                        '<span>Currency &amp; Display</span>' +
+                        '<span class="ahb-fb-cost-preview-badge">Preview: <strong id="ahb_fb_cost_preview"></strong></span>' +
+                    '</div>' +
+                    '<div class="ahb-fb-grid-2">' +
+                        '<div>' +
+                            '<label for="ahb_fb_cost_currency">Currency</label>' +
+                            '<select id="ahb_fb_cost_currency" class="large">' +
+                                '<option value="$">$ (USD / AUD / CAD)</option>' +
+                                '<option value="€">€ (EUR)</option>' +
+                                '<option value="£">£ (GBP)</option>' +
+                                '<option value="¥">¥ (JPY / CNY)</option>' +
+                                '<option value="₹">₹ (INR)</option>' +
+                                '<option value="CHF">CHF</option>' +
+                                '<option value="kr">kr</option>' +
+                                '<option value="R$">R$</option>' +
+                                '<option value="__custom__">Other...</option>' +
+                            '</select>' +
+                            '<input type="text" id="ahb_fb_cost_currency_custom" class="large" placeholder="Symbol" style="display:none;margin-top:5px;" />' +
+                        '</div>' +
+                        '<div>' +
+                            '<label for="ahb_fb_cost_position">Format Style</label>' +
+                            '<select id="ahb_fb_cost_position" class="large">' +
+                                '<option value="before_space">Before ($ 24.99)</option>' +
+                                '<option value="before_tight">Before tight ($24.99)</option>' +
+                                '<option value="after_space">After (24.99 €)</option>' +
+                                '<option value="custom">Custom template</option>' +
+                            '</select>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div id="ahb_fb_cost_custom_wrap" style="display:none;margin-top:8px;">' +
+                        '<label for="sShowTotalCostFormat">Custom format <a class="helpfbuilder" text="The placeholder {0} is replaced with the calculated price.">?</a></label>' +
+                        '<input type="text" class="large" name="sShowTotalCostFormat" id="sShowTotalCostFormat" value="'+$.fbuilder.htmlEncode(this.showTotalCostFormat)+'"/>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
 			var sQMin = "";
 			for (var i=0;i<=this.services[0].capacity;i++)
 				sQMin += '<option value="'+i+'" '+((i==this.quantityMin)?"selected":"")+'>'+i+'</option>';
-			str += '<div><input type="checkbox" name="sShowQuantity" id="sShowQuantity" '+((this.showQuantity)?"checked":"")+'/><label>Show quantity field [<a class="helpfbuilder" text="If enabled a drop-down field will be displayed above the calendar to select the quantity to book o the selected service (useful for services with capacity greater than 1).">help?</a>]</label><div id="divQuantityMin" style="display:'+((this.showQuantity)?"":"none")+'">From <select name="sQuantityMin" id="sQuantityMin" >'+sQMin+'</select></div></div>';
-		    str += '<hr></hr>';
+			str += '<div class="ahb-fb-setting-row"><label class="ahb-fb-check-row"><input type="checkbox" name="sShowQuantity" id="sShowQuantity" '+((this.showQuantity)?"checked":"")+'/> <span>Show quantity field <a class="helpfbuilder" text="If enabled a drop-down field will be displayed above the calendar to select the quantity to book for the selected service (useful for services with capacity greater than 1).">?</a></span></label><div id="divQuantityMin" class="ahb-fb-subbox" style="display:'+((this.showQuantity)?"":"none")+'"><label for="sQuantityMin">Minimum quantity</label><select name="sQuantityMin" id="sQuantityMin">'+sQMin+'</select></div></div>';
+			str += '</div>';
+
 			return str;
+		},
+		showAllSettings: function()
+		{
+			return this.showFieldType() +
+				this.showTitle() +
+				this.showRequired() +
+				this.showSpecialData() +
+				this.showUserhelp() +
+				'<div class="ahb-fb-card-group ahb-fb-advanced-card">' +
+					'<button type="button" class="ahb-fb-adv-toggle" aria-expanded="false">' +
+						'<span class="ahb-fb-group-title">Advanced Settings</span>' +
+						'<span class="ahb-fb-adv-chevron dashicons dashicons-arrow-down-alt2"></span>' +
+					'</button>' +
+					'<div class="ahb-fb-adv-body">' +
+						this.showName() +
+						this.showShortLabel() +
+						this.showCsslayout() +
+					'</div>' +
+				'</div>';
 		}
 	}
 );

@@ -30,137 +30,40 @@ if( isset( $_GET[ 'b' ] ) && $_GET[ 'b' ] == 1 )
 $nonce = wp_create_nonce( 'cpappb_actions_list' );
 
 ?>
-<style>
-	.clear{clear:both;}
-	.ahb-addons-container {
-		border: 1px solid #e6e6e6;
-		padding: 20px;
-		border-radius: 3px;
-		-webkit-box-flex: 1;
-		flex: 1;
-		margin: 1em 1em 1em 0;
-		min-width: 200px;
-		background: white;
-		position:relative;
-	}
-	.ahb-addons-container h2{margin:0 0 20px 0;padding:0;}
-	.ahb-addon{border-bottom: 1px solid #efefef;padding: 10px 0;}
-	.ahb-addon:first-child{border-top: 1px solid #efefef;}
-	.ahb-addon:last-child{border-bottom: 0;}
-	.ahb-addon label{font-weight:600;}
-	.ahb-addon p{font-style:italic;margin:5px 0 0 0;}
-	.ahb-first-button{margin-right:10px !important;}
 
-    .ahb-buttons-container{margin:1em 1em 1em 0;}
-    .ahb-return-link{float:right;}
 
-	.ahb-disabled-addons {
-		background: #f9f9f9;
-	}
-	.ahb-addons-container h2{margin-left:30px;}
-	.ahb-disabled-addons *{
-		color:#888888;
-	}
-	.ahb-disabled-addons input{
-		pointer-events: none !important;
-	}
-
-	/** For Ribbon **/
-	.ribbon {
-		position: absolute;
-		left: -5px; top: -5px;
-		z-index: 1;
-		overflow: hidden;
-		width: 75px; height: 75px;
-		text-align: right;
-	}
-	.ribbon span {
-		font-size: 10px;
-		font-weight: bold;
-		color: #FFF;
-		text-transform: uppercase;
-		text-align: center;
-		line-height: 20px;
-		transform: rotate(-45deg);
-		-webkit-transform: rotate(-45deg);
-		width: 100px;
-		display: block;
-		background: #79A70A;
-		background: linear-gradient(#2989d8 0%, #1e5799 100%);
-		box-shadow: 0 3px 10px -5px rgba(0, 0, 0, 1);
-		position: absolute;
-		top: 19px; left: -21px;
-	}
-	.ribbon span::before {
-		content: "";
-		position: absolute; left: 0px; top: 100%;
-		z-index: -1;
-		border-left: 3px solid #1e5799;
-		border-right: 3px solid transparent;
-		border-bottom: 3px solid transparent;
-		border-top: 3px solid #1e5799;
-	}
-	.ribbon span::after {
-		content: "";
-		position: absolute; right: 0px; top: 100%;
-		z-index: -1;
-		border-left: 3px solid transparent;
-		border-right: 3px solid #1e5799;
-		border-bottom: 3px solid transparent;
-		border-top: 3px solid #1e5799;
-	}
-h2.category {
-    background-color: #C3E0E5;
-    border-bottom: 1px solid #336699;
-    color: #224477;
-    margin:0px;
-    padding: 5px;
-}
-h2.categorycommercial {
-    background-color: #dddddd;
-    border-bottom: 1px solid #666666;
-    color: #555555;
-    margin:0px;
-    padding: 5px;
-}
-a.addonshelp { text-decoration: none; color: #aaaaaa; }
-a.addonshelp:hover { text-decoration: none; color: #0000ff; }
-</style>
-
-<script type="text/javascript">
-
- function cp_activateAddons()
- {
-    var cpappb_addons = document.getElementsByName("cpappb_addons"),
-		cpappb_addons_active_list = [];
-	for( var i = 0, h = cpappb_addons.length; i < h; i++ )
-	{
-		if( cpappb_addons[ i ].checked ) cpappb_addons_active_list.push( 'cpappb_addons_active_list[]='+encodeURIComponent( cpappb_addons[ i ].value ) );
-	}
-	document.location = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>_addons&anonce=<?php echo esc_js($nonce); ?>&b=1&r='+Math.random()+( ( cpappb_addons_active_list.length ) ? '&'+cpappb_addons_active_list.join( '&' ) : '' )+'#addons-section';
- }
-
-</script>
-
+<div class="wrap ahb-admin-wrap">
 <a id="top"></a>
 
-<h1><?php esc_html_e('Appointment Hour Booking - Add Ons','appointment-hour-booking'); ?></h1>
-
-<?php if ($message) echo "<div id='setting-error-settings_updated' class='updated' style='margin:0px;'><h2>".esc_html($message)."</h2></div> <br />";
- ?>
-
-<div class="ahb-buttons-container">
-	<a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr;<?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
-	<div class="clear"></div>
+<div class="ahb-header">
+	<div class="ahb-header-main">
+		<h1><?php esc_html_e('Appointment Hour Booking - Add Ons','appointment-hour-booking'); ?></h1>
+		<p class="ahb-header-subtitle"><?php esc_html_e('Enable or disable add-ons to extend your booking forms with integrations, payments, and workflows.','appointment-hour-booking'); ?></p>
+	</div>
+	<div class="ahb-header-actions">
+		<a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+	</div>
 </div>
+<hr class="wp-header-end">
 
+<?php if ($message) echo "<div id='setting-error-settings_updated' class='updated'><h2>".esc_html($message)."</h2></div>"; ?>
 
-<input type="button" value="Activate/Deactivate Marked Add Ons" onclick="cp_activateAddons();" class="button button-primary ahb-first-button" />
-<input type="button" value="Get The Full List of Add Ons" onclick="document.location='?page=cp_apphourbooking_upgrade';"class="button" />
-<div class="clear"></div>
-
-<!-- Add Ons -->
-<h2><?php esc_html_e('Add Ons','appointment-hour-booking'); ?></h2>
+<div class="ahb-addons-toolbar">
+	<div class="ahb-addons-search-group">
+		<input type="search" id="ahb_addon_search" placeholder="<?php esc_attr_e('Search add-ons...','appointment-hour-booking'); ?>" oninput="ahbFilterAddons();" />
+		<div class="ahb-filter-pills" style="margin-bottom:0;" id="ahb_addon_filters">
+			<button type="button" class="ahb-filter-pill is-active" data-filter="all" onclick="ahbSetAddonFilter('all', this);"><?php esc_html_e('All','appointment-hour-booking'); ?></button>
+			<button type="button" class="ahb-filter-pill" data-filter="included" onclick="ahbSetAddonFilter('included', this);"><?php esc_html_e('Included','appointment-hour-booking'); ?></button>
+			<button type="button" class="ahb-filter-pill" data-filter="active" onclick="ahbSetAddonFilter('active', this);"><?php esc_html_e('Active','appointment-hour-booking'); ?></button>
+			<button type="button" class="ahb-filter-pill" data-filter="pro" onclick="ahbSetAddonFilter('pro', this);"><?php esc_html_e('Pro','appointment-hour-booking'); ?></button>
+		</div>
+	</div>
+	<div class="ahb-buttons-group">
+		<span id="ahb_addons_status" class="ahb-addon-toast" role="status" aria-live="polite"></span>
+		<input type="button" value="<?php esc_attr_e('Get The Full List of Add Ons','appointment-hour-booking'); ?>" onclick="document.location='?page=cp_apphourbooking_upgrade';" class="button" />
+	</div>
+</div>
+<div id="ahb_addons_empty" class="ahb-empty-state ahb-hidden"><?php esc_html_e('No add-ons match your search or filter.','appointment-hour-booking'); ?></div>
 
 <?php
 $printedmsg = false;
@@ -190,43 +93,227 @@ foreach ($newlist as $category => $cpappb_addons_objs_list_sublist)
 ?>
 
 
-<?php if (!$printedmsg && $is_commercial) { $printedmsg = true; ?><h2><?php esc_html_e('The following Add Ons are included in the commercial versions of the plugin:','appointment-hour-booking'); ?></h2><?php } ?>
+<?php if (!$printedmsg && $is_commercial) { $printedmsg = true; ?><h2 class="ahb-section-heading ahb-addons-commercial-heading"><?php esc_html_e('The following Add Ons are included in the commercial versions of the plugin:','appointment-hour-booking'); ?></h2><?php } ?>
 
-<div class="ahb-addons-container">
-   <?php if ($is_commercial) { ?><div class="ribbon"><span>Upgrade</span></div><?php } ?>
-	<h2 class="category<?php if ($is_commercial) echo 'commercial'; ?>"><?php echo esc_html($category); ?></h2>
-	<div class="ahb-addons-group">
-
+<div class="ahb-addons-container" data-commercial="<?php echo $is_commercial ? '1' : '0'; ?>">
+	<div class="ahb-addons-cat-header<?php if ($is_commercial) echo ' is-commercial'; ?>">
+		<h2><?php echo esc_html(trim($category)); ?></h2>
+		<?php if ($is_commercial) { ?><span class="ahb-pill is-pro"><?php esc_html_e('Pro','appointment-hour-booking'); ?></span><?php } ?>
+	</div>
+	<div class="ahb-addons-grid">
 	<?php
 	for ($i=0; $i<count($cpappb_addons_objs_list_sublist); $i++)
 	{
         $obj = $cpappb_addons_objs_list_sublist[$i];
-		print '<div class="ahb-addon" style="padding-right:20px;border:0;width:320px;min-height:90px;float:left;">';
-        if ($is_commercial)
-            if (!empty($obj[1]->help))
-                echo '<a style="text-decoration:none;color:#888888" target="_blank" href="'.esc_attr($obj[1]->help).'">';
-            else
-                echo '<a style="text-decoration:none;color:#888888" target="_blank" href="https://apphourbooking.dwbooster.com/download">';
-        if (!$is_commercial) print '<label>'; else print '<strong>';
-        print '<input '.($is_commercial?'disabled':'').' type="checkbox" id="'.esc_attr($obj[0]).'" name="cpappb_addons" value="'.esc_attr($obj[0]).'" '.( ( $obj[1]->addon_is_active() ) ? 'CHECKED' : '' ).'>'.esc_html($obj[1]->get_addon_name());
-        if (!$is_commercial) print '</label>'; else print '</strong>';
-        if ($is_commercial)
-            echo '</a>';
-        if (!empty($obj[1]->help))
-            echo ' &nbsp; <a class="addonshelp" target="_blank" href="'.esc_attr($obj[1]->help).'">[?]</a>';
-        print '<div style="margin-left:20px;color:#336699">'.esc_html($obj[1]->get_addon_description()).'</div>';
-        print '</div>';
+        $is_active = $obj[1]->addon_is_active();
+        $addon_name = $obj[1]->get_addon_name();
+        $addon_desc = $obj[1]->get_addon_description();
+        $search_blob = strtolower( $addon_name . ' ' . $addon_desc . ' ' . trim($category) );
+        $help_url = !empty($obj[1]->help) ? $obj[1]->help : 'https://apphourbooking.dwbooster.com/download';
+        echo '<div class="ahb-addon-card'.($is_commercial ? ' is-commercial' : '').($is_active ? ' is-active' : '').'" data-commercial="'.($is_commercial ? '1' : '0').'" data-active="'.($is_active ? '1' : '0').'" data-search="'.esc_attr($search_blob).'">';
+        echo '<div class="ahb-addon-card-head">';
+        echo '<div class="ahb-addon-card-title-row">';
+        if ($is_commercial) {
+            echo '<a class="ahb-addon-card-name" target="_blank" rel="noopener noreferrer" href="'.esc_url($help_url).'">'.esc_html($addon_name).'</a>';
+        } else {
+            echo '<label class="ahb-switch" title="'.esc_attr__('Toggle add-on','appointment-hour-booking').'">';
+            echo '<input type="checkbox" id="'.esc_attr($obj[0]).'" name="cpappb_addons" value="'.esc_attr($obj[0]).'"'.($is_active ? ' checked="checked"' : '').' onchange="ahbOnAddonToggle(this);" />';
+            echo '<span class="ahb-slider"></span>';
+            echo '</label>';
+            echo '<label class="ahb-addon-card-name" for="'.esc_attr($obj[0]).'" style="cursor:pointer;">'.esc_html($addon_name).'</label>';
+        }
+        echo '</div>';
+        if (!empty($obj[1]->help)) {
+            echo '<a class="addonshelp" target="_blank" rel="noopener noreferrer" href="'.esc_url($obj[1]->help).'" title="'.esc_attr__('Documentation','appointment-hour-booking').'">?</a>';
+        }
+        echo '</div>';
+        echo '<p class="ahb-addon-desc-flush">'.esc_html($addon_desc).'</p>';
+        echo '</div>';
 	}
 	?>
-    <div class="clear"></div>
 	</div>
 </div>
 
 <?php } ?>
 
+<div class="ahb-buttons-container">
+	<div class="ahb-buttons-group">
+		<input type="button" value="<?php esc_attr_e('Get The Full List of Add Ons','appointment-hour-booking'); ?>" onclick="document.location='?page=cp_apphourbooking_upgrade';" class="button" />
+	</div>
+	<a href="#top" class="ahb-return-link">&uarr; <?php esc_html_e('Top','appointment-hour-booking'); ?></a>
+</div>
 
-<div class="ahb-to-top" style="margin-bottom:10px;"><a href="#top">&uarr; Top</a></div>
+<script type="text/javascript">
+var ahbAddonFilterMode = 'all';
+function ahbSetAddonFilter(mode, btn) {
+    ahbAddonFilterMode = mode;
+    var pills = document.querySelectorAll('#ahb_addon_filters .ahb-filter-pill');
+    for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.remove('is-active');
+    }
+    if (btn) btn.classList.add('is-active');
+    ahbFilterAddons();
+}
+var ahbAddonToastTimer = null;
+function ahbShowAddonToast(text, type) {
+    var el = document.getElementById('ahb_addons_status');
+    if (!el) return;
+    if (ahbAddonToastTimer) clearTimeout(ahbAddonToastTimer);
+    el.textContent = text;
+    el.className = 'ahb-addon-toast is-visible' + (type ? ' is-' + type : '');
+    if (type !== 'saving') {
+        ahbAddonToastTimer = setTimeout(function() {
+            el.classList.remove('is-visible');
+        }, 2600);
+    }
+}
+var ahbAddonQueue = [];
+var ahbAddonInFlight = false;
 
-<input type="button" value="Activate/Deactivate Marked Add Ons" onclick="cp_activateAddons();" class="button button-primary ahb-first-button" />
-<input type="button" value="Get The Full List of Add Ons" onclick="document.location='?page=cp_apphourbooking_upgrade';"class="button" />
-<div class="clear"></div>
+function ahbOnAddonToggle(checkbox) {
+    var enabled = checkbox.checked;
+    var addonId = checkbox.value;
+    var card = checkbox.closest('.ahb-addon-card');
+
+    if (card) {
+        card.classList.add('is-saving');
+        card.setAttribute('data-active', enabled ? '1' : '0');
+        card.classList.toggle('is-active', enabled);
+    }
+
+    // Coalesce rapid repeated clicks on the same add-on while queued
+    var found = false;
+    for (var i = 0; i < ahbAddonQueue.length; i++) {
+        if (ahbAddonQueue[i].addonId === addonId) {
+            ahbAddonQueue[i].enabled = enabled;
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        ahbAddonQueue.push({
+            addonId: addonId,
+            enabled: enabled,
+            checkbox: checkbox,
+            card: card
+        });
+    }
+
+    ahbProcessAddonQueue();
+}
+
+function ahbProcessAddonQueue() {
+    if (ahbAddonInFlight) {
+        if (ahbAddonQueue.length > 0) {
+            ahbShowAddonToast('<?php echo esc_js(__('Saving changes...','appointment-hour-booking')); ?>', 'saving');
+        }
+        return;
+    }
+    if (ahbAddonQueue.length === 0) {
+        return;
+    }
+
+    var item = ahbAddonQueue.shift();
+    ahbAddonInFlight = true;
+    ahbShowAddonToast('<?php echo esc_js(__('Saving...','appointment-hour-booking')); ?>', 'saving');
+
+    jQuery.post(ajaxurl, {
+        action: 'cpappb_toggle_addon',
+        nonce: '<?php echo esc_js($nonce); ?>',
+        addon_id: item.addonId,
+        enabled: item.enabled ? 1 : 0
+    }).done(function(response) {
+        // Check if user queued another toggle for this exact same add-on while in flight
+        var hasNewerQueued = false;
+        for (var i = 0; i < ahbAddonQueue.length; i++) {
+            if (ahbAddonQueue[i].addonId === item.addonId) {
+                hasNewerQueued = true;
+                break;
+            }
+        }
+        if (!hasNewerQueued && item.card) {
+            item.card.classList.remove('is-saving');
+        }
+
+        if (response && response.success) {
+            if (ahbAddonQueue.length === 0) {
+                ahbShowAddonToast(
+                    item.enabled
+                        ? '<?php echo esc_js(__('Add-on enabled','appointment-hour-booking')); ?>'
+                        : '<?php echo esc_js(__('Add-on disabled','appointment-hour-booking')); ?>',
+                    'success'
+                );
+            }
+            if (ahbAddonFilterMode === 'active') {
+                ahbFilterAddons();
+            }
+        } else {
+            if (!hasNewerQueued) {
+                item.checkbox.checked = !item.enabled;
+                if (item.card) {
+                    item.card.setAttribute('data-active', !item.enabled ? '1' : '0');
+                    item.card.classList.toggle('is-active', !item.enabled);
+                }
+            }
+            var errMsg = (response && response.data) ? response.data : '<?php echo esc_js(__('Could not update add-on.','appointment-hour-booking')); ?>';
+            ahbShowAddonToast(errMsg, 'error');
+        }
+    }).fail(function() {
+        var hasNewerQueued = false;
+        for (var i = 0; i < ahbAddonQueue.length; i++) {
+            if (ahbAddonQueue[i].addonId === item.addonId) {
+                hasNewerQueued = true;
+                break;
+            }
+        }
+        if (!hasNewerQueued) {
+            item.checkbox.checked = !item.enabled;
+            if (item.card) {
+                item.card.classList.remove('is-saving');
+                item.card.setAttribute('data-active', !item.enabled ? '1' : '0');
+                item.card.classList.toggle('is-active', !item.enabled);
+            }
+        }
+        ahbShowAddonToast('<?php echo esc_js(__('Network error while saving add-on.','appointment-hour-booking')); ?>', 'error');
+    }).always(function() {
+        ahbAddonInFlight = false;
+        if (ahbAddonQueue.length > 0) {
+            ahbProcessAddonQueue();
+        }
+    });
+}
+function ahbFilterAddons() {
+    var q = (document.getElementById('ahb_addon_search').value || '').trim().toLowerCase();
+    var containers = document.querySelectorAll('.ahb-addons-container');
+    var totalVisible = 0;
+    var commercialVisible = 0;
+    for (var c = 0; c < containers.length; c++) {
+        var cards = containers[c].querySelectorAll('.ahb-addon-card');
+        var visibleInCat = 0;
+        for (var i = 0; i < cards.length; i++) {
+            var card = cards[i];
+            var isCom = card.getAttribute('data-commercial') === '1';
+            var isAct = card.getAttribute('data-active') === '1';
+            var blob  = card.getAttribute('data-search') || '';
+            var matchMode = (ahbAddonFilterMode === 'all') ||
+                            (ahbAddonFilterMode === 'included' && !isCom) ||
+                            (ahbAddonFilterMode === 'active' && isAct) ||
+                            (ahbAddonFilterMode === 'pro' && isCom);
+            var matchText = (q === '' || blob.indexOf(q) !== -1);
+            var show = matchMode && matchText;
+            card.style.display = show ? '' : 'none';
+            if (show) {
+                visibleInCat++;
+                totalVisible++;
+                if (isCom) commercialVisible++;
+            }
+        }
+        containers[c].style.display = visibleInCat > 0 ? '' : 'none';
+    }
+    var comHeading = document.querySelector('.ahb-addons-commercial-heading');
+    if (comHeading) comHeading.style.display = commercialVisible > 0 ? '' : 'none';
+    var emptyEl = document.getElementById('ahb_addons_empty');
+    if (emptyEl) emptyEl.classList.toggle('ahb-hidden', totalVisible > 0);
+}
+</script>
+</div>

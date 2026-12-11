@@ -21,26 +21,28 @@ if ( 'POST' == $_SERVER['REQUEST_METHOD'] && isset( $_POST[$this->prefix.'_pform
 $nonce = wp_create_nonce( 'cpappb_actions_admin' );
 
 ?>
-<style>
-	.clear{clear:both;}
-	.ahb-first-button{margin-right:10px !important;}
-    .ahb-buttons-container{margin:1em 1em 1em 0;}
-    .ahb-return-link{float:right;}
-</style>
-<div class="wrap">
+<div class="wrap ahb-admin-wrap ahb-admin-wrap--narrow">
 
-<h1><?php esc_html_e('Add Booking','appointment-hour-booking'); ?></h1>
-
-<div class="ahb-buttons-container">
-	<a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr;<?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
-    <div class="clear"></div>
+<div class="ahb-header">
+	<div class="ahb-header-main">
+		<h1><?php esc_html_e('Add Booking','appointment-hour-booking'); ?></h1>
+		<p class="ahb-header-subtitle"><?php echo esc_html($this->get_option('form_name','')); ?></p>
+	</div>
+	<div class="ahb-header-actions">
+		<a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+	</div>
 </div>
 
-<p><?php esc_html_e('This page is for adding bookings from the administration area. The captcha and payment process are disabled in order to allow the website manager easily adding bookings.','appointment-hour-booking'); ?></p>
+<div class="ahb-callout">
+	<p><?php esc_html_e('This page is for adding bookings from the administration area. The captcha and payment process are disabled in order to allow the website manager easily adding bookings.','appointment-hour-booking'); ?></p>
+</div>
 
-<script>var cpapphourbk_in_admin=true;</script>
-
-<?php $this->output_filter_content(array('id' => $this->item)); ?>
+<div class="ahb-card">
+	<div class="ahb-card-body ahb-public-form-host">
+		<script>var cpapphourbk_in_admin=true;</script>
+		<?php $this->output_filter_content(array('id' => $this->item)); ?>
+	</div>
+</div>
 
 </div>
 

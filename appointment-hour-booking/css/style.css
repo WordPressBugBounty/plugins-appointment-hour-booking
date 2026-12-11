@@ -10,14 +10,14 @@
 .width40{width:40%}
 .width30{width:30%}
 .padding10{padding:10px;}
-.button, .form-builder .button{float:left;margin:5px 15px;}
-.button.n span,.button.n {color:#AED0EA;border-color:#AED0EA}
+.form-builder .button{float:left;margin:5px 15px;}
+.form-builder .button.n span,.form-builder .button.n {color:#94a3b8;border-color:#cbd5e1}
 #tabs{height:650px;width:100%;overflow-y:auto;}
 #fbuilder{height:600px;overflow:auto;position:relative;}
 #fbuilder .fields{border:1px solid transparent;padding:3px 10px 14px 10px;margin:5px 0px;display:block;position:relative}
 #fbuilder .fields .arrow{position:absolute;left:-15px;top:20px;display:none}
-#fbuilder .fields .remove{position:absolute;bottom:0;right:0;display:none;background-color:#fff;cursor:pointer}
-#fbuilder .fields .copy{position:absolute;bottom:0;right:20px;display:none;background-color:#fff;cursor:pointer}
+#fbuilder .fields > .remove{position:absolute;bottom:0;right:0;display:none;background-color:#fff;cursor:pointer}
+#fbuilder .fields > .copy{position:absolute;bottom:0;right:20px;display:none;background-color:#fff;cursor:pointer}
 #fbuilder legend{ border:1px solid rgba(222,222,222,.75); background:#FFF; margin-left:5px; padding: 0 5px; }
 #fbuilder .fcontainer{ border:1px solid rgba(222,222,222,.75); min-height:67px; }
 .groupBox,
@@ -30,15 +30,15 @@
 .addComplexRule{cursor:pointer;}
 .cf_dependence_rule{width:230px;}
 .services.choicesSet .labelahb{width:90px;float:left;padding-left:1px;}
-.choicesEdit .choice_down{position:absolute;top:5px;left2:255px;right:50px;cursor:pointer;}
-.choicesEdit .choice_up{position:absolute;top:5px;left2:266px;right:39px;cursor:pointer;}
+.choicesEdit .choice_down:not(.ahb-fb-mini-btn){position:absolute;top:5px;right:50px;cursor:pointer;}
+.choicesEdit .choice_up:not(.ahb-fb-mini-btn){position:absolute;top:5px;right:39px;cursor:pointer;}
 .addDep,
-.choicesEdit .choice_add{position:absolute;top:5px;left2:278px;right:22px;cursor:pointer;}
+.choicesEdit .choice_add:not(.ahb-fb-mini-btn){position:absolute;top:5px;right:22px;cursor:pointer;}
 .removeDep,
-.choicesEdit .choice_remove{position:absolute;top:5px;left2:293px;right:7px;cursor:pointer;}
-.choicesEditDep .choice_addDep{position:absolute;top:5px;left2:278px;right:27px;cursor:pointer;}
-.choicesEditDep .choice_removeDep{position:absolute;top:5px;left2:293px;right:12px;cursor:pointer;}
-.services.choicesSet .choice_down,.services.choicesSet .choice_up,.services.choicesSet .choice_add,.services.choicesSet .choice_remove{top:75px;}
+.choicesEdit .choice_remove:not(.ahb-fb-mini-btn){position:absolute;top:5px;right:7px;cursor:pointer;}
+.choicesEditDep .choice_addDep{position:absolute;top:5px;right:27px;cursor:pointer;}
+.choicesEditDep .choice_removeDep{position:absolute;top:5px;right:12px;cursor:pointer;}
+.services.choicesSet .choice_down:not(.ahb-fb-mini-btn),.services.choicesSet .choice_up:not(.ahb-fb-mini-btn),.services.choicesSet .choice_add:not(.ahb-fb-mini-btn),.services.choicesSet .choice_remove:not(.ahb-fb-mini-btn){top:75px;}
 .service_openhours{width:calc(100% - 10px);}
 .nameopenhours{width:calc(100% - 140px);}
 .calc_dependent{width:150px;}
@@ -54,8 +54,6 @@
 .choicesSet.hide .choicesEditDep{display:none}
 .choicesSet.show .choicesEditDep{display:block}
 a.helpfbuilder.dep{font-size:100%;padding-left:10px}
-input [disabled] {background-color: #f00;}
-input [readonly] {background-color: #f00;}
 #fbuilder .fields.ui-selected{background-color:#DFEFFF;border:1px solid #C2D7EF}
 #fbuilder .fields.ui-selected .arrow,#fbuilder .fields.ui-selected>.remove,#fbuilder .fields.ui-selected>.copy{display:inline}
 #fbuilder .fields.fmark,
@@ -69,10 +67,10 @@ input [readonly] {background-color: #f00;}
 #fbuilder .fform h1{margin:5px 0px;padding:0px;}
 input.disabled {background: #fff;color: #888;cursor: default;}
 label1{display:inline}
-input.small, select.small, textarea.small, .small{width:25%}
-input.medium, select.medium, textarea.medium, .medium{width:50%}
-input.large, select.large, textarea.large, .large{width:100%;box-sizing: border-box;-webkit-box-sizing:border-box;-moz-box-sizing: border-box;}
-textarea {resize: none}            
+.form-builder input.small, .form-builder select.small, .form-builder textarea.small, .form-builder .small{width:25%}
+.form-builder input.medium, .form-builder select.medium, .form-builder textarea.medium, .form-builder .medium{width:50%}
+.form-builder input.large, .form-builder select.large, .form-builder textarea.large, .form-builder .large{width:100%;box-sizing: border-box;}
+.form-builder textarea {resize: vertical;}            
 .one_column{}
 .two_column{float:left;width:48%}
 .three_column{float:left;width:30%}

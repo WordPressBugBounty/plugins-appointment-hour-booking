@@ -72,156 +72,61 @@ $nonce = wp_create_nonce( 'cpappb_actions_csseditor' );
 
     
 ?>
-<style>
+<div class="wrap ahb-admin-wrap">
+<div class="ahb-header">
+	<div class="ahb-header-main">
+		<h1><?php esc_html_e('Styles Editor','appointment-hour-booking'); ?><?php if ($this->item) echo ' &mdash; '. esc_html($this->get_option("form_name")); ?></h1>
+		<p class="ahb-header-subtitle"><?php esc_html_e('Click any element in the live booking form preview below to customize its colors, typography, and spacing.','appointment-hour-booking'); ?></p>
+	</div>
+	<div class="ahb-header-actions">
+		<a href="<?php echo esc_url(admin_url('admin.php?page='.$this->menu_parameter)); ?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+	</div>
+</div>
+<hr class="wp-header-end">
 
-    .button-primary2 { background-color: #AADDFF !important; }
-    .button-primary3 { background-color: #CCFFFF !important; }
-    .ahb-section-container {
-        border: 1px solid #e6e6e6;
-        padding: 20px;
-        border-radius: 3px;
-        -webkit-box-flex: 1;
-        flex: 1;
-        margin: 1em 1em 1em 0;
-        min-width: 200px;
-        background: white;
-        position:relative;
-    }
+<?php if (!empty($message)) echo "<div id='setting-error-settings_updated' class='updated'><h2>".esc_html($message)."</h2></div>"; ?>
 
-	.clear{clear:both;}
-	.ahb-first-button{margin-right:10px !important;}
-    .ahb-buttons-container{margin:1em 1em 1em 0;}
-    .ahb-return-link{float:right;}
-    .ahbadminoptions {display: none}
-    
-    #myModal {
-            display: none;
-            position: fixed;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-            width: 500px;
-            max-height: 500px;
-            padding: 20px;
-            background-color: white;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-            z-index: 10000000; 
-            overflow: auto;
-        }
-        #modalBackground {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.5);
-            z-index: 9999999;
-        }
-        .close-button {
-            color: #aaa;
-            font-size: 14px;
-            font-weight: bold;
-            position: absolute;
-            right: 10px;
-            top: 10px;
-        }
-        .close-button:hover,
-        .close-button:focus {
-            color: black;
-            text-decoration: none;
-            cursor: pointer;
-        }
-        .divbuttonCode {
-            position: relative;
-            border-top: 1px solid #ccc;
-            margin-top: 10px;
-            color:#aaa;
-            background-color:#eee;
-        }
-        .buttonCode {
-            position: absolute;
-            right: 0px;
-            top: 0px;
-            background: #ccc;
-            padding: 2px 5px;
-            cursor:pointer;
-            color:#666;
-        }
-        h3{font-size:16px}
-        .cp_csseditor{border:1px dashed #2271b1!important}
-        .cp_csseditor .cp_csseditor{border:2px dashed #2271b1!important}
-        .cp_csseditor .cp_csseditor .cp_csseditor{border:3px dashed #2271b1!important}
-</style>
-
-<h1><?php esc_html_e('Styles Editor','appointment-hour-booking'); ?> <?php if ($this->item) echo ' - '. esc_html($this->get_option("form_name")); ?></h1>
-
-
-
-<div class="ahb-section-container" style="margin-bottom:20px;style:clear:both;">   
-
-	<div class="ahb-section">
-	  
+<div class="ahb-card">
+	<div class="ahb-card-header ahb-csseditor-toolbar">
       <form action="admin.php" method="get">
-        <input type="hidden" name="page" value="<?php echo esc_attr($this->menu_parameter); ?>_csseditor_page" />           
-        <input type="hidden" name="anonce" value="<?php echo esc_attr($nonce); ?>" />        
-        <div style="float:left">
-            <select id="ahbcalendar" name="ahbcalendar">        
+        <input type="hidden" name="page" value="<?php echo esc_attr($this->menu_parameter); ?>_csseditor_page" />
+        <input type="hidden" name="anonce" value="<?php echo esc_attr($nonce); ?>" />
+        <select id="ahbcalendar" name="ahbcalendar">
            <?php
             $saved_id = $this->getId();
             foreach ($myrows as $item)
-            {        
+            {
                 $this->setId($item->id);
                 if ($current_user_access || @in_array($current_user->ID, unserialize($this->get_option("cp_user_access",""))))
                    echo '<option value="'.intval($item->id).'"'.(intval($item->id)==intval($saved_id)?" selected":"").'>'.esc_html($item->form_name).'</option>';
-            }    
+            }
             $this->setId($saved_id);
            ?>
-            </select>          
-		    <nobr>     
-			<input type="submit" name="<?php echo esc_attr($this->prefix); ?>_load" value="<?php esc_html_e('Load Form','appointment-hour-booking'); ?>" class="button" style="margin-left:10px;float:right">			
-		    </nobr>
-       </div>
-       <br >       
+        </select>
+        <input type="submit" name="<?php echo esc_attr($this->prefix); ?>_load" value="<?php esc_html_e('Load Form','appointment-hour-booking'); ?>" class="button" />
       </form>
-      
-      <div style="clear:both;margin-bottom:15px;"></div>           
-      
+
       <form action="" name="saverestoreform" method="post" onsubmit="return confirmoption();">
-        <input type="hidden" name="page" value="<?php echo esc_attr($this->menu_parameter); ?>_csseditor_page" />  
-        <input type="hidden" name="csseditionon" value="1" />          
-        <input type="hidden" name="anonce" value="<?php echo esc_attr($nonce); ?>" />        
-        <div style="float:left">
-            <input type="hidden" name="customcsscontents" id="customcsscontents" value="<?php echo esc_attr(get_option('AHB_CUSTOM_CSS_'.$this->getId().$form_template,"")); ?>">        
-
-            <input type="submit" name="resetcss" class="button-primary3 button" value="<?php esc_html_e('Restore Original Styles','appointment-hour-booking'); ?>" style="margin-left:10px;float:right">	
-            
-			<input type="submit" class="button-primary button" name="savecss" value="<?php esc_html_e('Save Edited Styles','appointment-hour-booking'); ?>"  style="float:right">			
-		    
-       </div>
-       <br >       
+        <input type="hidden" name="page" value="<?php echo esc_attr($this->menu_parameter); ?>_csseditor_page" />
+        <input type="hidden" name="csseditionon" value="1" />
+        <input type="hidden" name="anonce" value="<?php echo esc_attr($nonce); ?>" />
+        <input type="hidden" name="customcsscontents" id="customcsscontents" value="<?php echo esc_attr(get_option('AHB_CUSTOM_CSS_'.$this->getId().$form_template,"")); ?>" />
+        <input type="submit" name="resetcss" class="button ahb-btn-danger" value="<?php esc_html_e('Restore Original Styles','appointment-hour-booking'); ?>" />
+        <input type="submit" class="button button-primary" name="savecss" value="<?php esc_html_e('Save Edited Styles','appointment-hour-booking'); ?>" />
       </form>
-      
-        <?php if (!empty($message)) echo "<div style=\"clear:both;margin-bottom:15px;\"></div><div id='setting-error-settings_updated' class='updated'><h2>".esc_html($message)."</h2></div>";     ?>
-              
+	</div>
 
-
-        <div id="ahbcustomizationarea" style="padding:10px;margin-right:10px;clear:both;background-color: white">  
-        <hr />
+    <div id="ahbcustomizationarea" class="ahb-public-form-host">
         <div id="modalBackground"></div>
-                    <div id="myModal">
-                        <button class="close-button">Close</button>
-                        <div id="editor"></div>	
-                    </div>
+        <div id="myModal">
+            <button type="button" class="close-button"><?php esc_html_e('Close','appointment-hour-booking'); ?></button>
+            <div id="editor"></div>
+        </div>
         <?php $this->output_filter_content(array('id' => $this->item)); ?>
 
-        <em><?php esc_html_e('* Remember to click the "Save Edited Styles" button to save the modified styles.','appointment-hour-booking'); ?></em>
-
-        </div> 
-
-	</div>
-    
-</div>    
+        <p class="ahb-help-text" style="margin-top:14px;"><?php esc_html_e('* Remember to click the "Save Edited Styles" button to save the modified styles.','appointment-hour-booking'); ?></p>
+    </div>
+</div>
 
 <script>
 
@@ -334,7 +239,7 @@ jQuery(document).on("showHideDepEvent", function(){
                     };
                     Array.from(rule.style).forEach(property => {
                         const computedValue = rule.style.getPropertyValue(property).trim();
-                        // Renombrar 'background-color' a 'background' solo si no est· en cssText
+                        // Renombrar 'background-color' a 'background' solo si no est√° en cssText
                         if (property === 'background-color' && !rule.cssText.includes('background-color')) {
                             property = 'background';
                         }
@@ -364,9 +269,9 @@ jQuery(document).on("showHideDepEvent", function(){
             return rulesArray;
         }
         
-        // FunciÛn para convertir RGB a HEX
+        // Funci√≥n para convertir RGB a HEX
         function rgbToHex(rgb) {
-            const result = rgb.match(/\d+/g); // Extraer los valores numÈricos
+            const result = rgb.match(/\d+/g); // Extraer los valores num√©ricos
             if (!result) return rgb; // Si no hay coincidencias, devolver el valor original
         
             return `#${((1 << 24) + (result[0] << 16) + (result[1] << 8) + +result[2]).toString(16).slice(1)}`; // Convertir a HEX
@@ -438,10 +343,10 @@ jQuery(document).on("showHideDepEvent", function(){
                     }
                     let $delProperty = $('<td >').append($('<button class="delProperty">Del</button>')); // Celda para borrarla
         
-                    $tr.append($label).append($inputCell).append($delProperty); // AÒadir celdas a la fila
-                    $table.append($tr); // AÒadir fila a la tabla
+                    $tr.append($label).append($inputCell).append($delProperty); // A√±adir celdas a la fila
+                    $table.append($tr); // A√±adir fila a la tabla
                 });
-                 // AÒadir botÛn para agregar nuevas propiedades
+                 // A√±adir bot√≥n para agregar nuevas propiedades
                 const $addPropertyRow = $('<tr style="background-color:#ddd">');
                 const $addPropertyLabel = $('<td>').append('<label for="propertySelect">New Property:</label>');
                 const $propertySelect = $('<select class="newProperty">');
@@ -476,7 +381,7 @@ jQuery(document).on("showHideDepEvent", function(){
                     }
                 }); 
                 //$propertySelect.change();
-                // AcciÛn del botÛn "Agregar Propiedad"
+                // Acci√≥n del bot√≥n "Agregar Propiedad"
                 $addButton.on('click', function() {
                     const propertyName = $addPropertyRow.find('.newProperty').val();
                     const propertyValue = $addPropertyRow.find('.newValue').val();
@@ -490,7 +395,7 @@ jQuery(document).on("showHideDepEvent", function(){
                         alert('Please provide both property name and value.');
                     }
                 });            
-                $ruleContainer.append($table); // AÒadir tabla al contenedor de la regla
+                $ruleContainer.append($table); // A√±adir tabla al contenedor de la regla
                 $styleElement = $('<pre class="preCode" style="margin-top:20px;overflow:auto">');
                 const selector = rule.selector.replace(':hover',"");
                 const pseudoClass = rule.pseudoClass;
@@ -503,7 +408,7 @@ jQuery(document).on("showHideDepEvent", function(){
                 $copyB = $('<div class="buttonCode">').html("Copy CSS rule");
                 $ruleContainer.append($("<div class='divbuttonCode'>").append($styleElement).append($copyB)); 
                 //$ruleContainer.append('<button class="buttonCode">Copy CSS rule</button>')
-                $editor.append($ruleContainer); // AÒadir contenedor de regla al editor
+                $editor.append($ruleContainer); // A√±adir contenedor de regla al editor
             });
         }
         
@@ -582,13 +487,12 @@ jQuery(document).on("showHideDepEvent", function(){
 </script> 
   
   
-  <hr />
-  
-<div class="ahb-section-container">
-	<div class="ahb-section">  
-    
-    <h2><?php esc_html_e('Remember that you can select pre-defined style templates in the following area:','appointment-hour-booking'); ?></h2>
-    <a href="<?php echo esc_attr(plugins_url('/images/selecting-templates.png', __FILE__)); ?>" target="_blank"><img src="<?php echo esc_attr(plugins_url('/images/selecting-templates.png', __FILE__)); ?>" width="400px" style="border:1px dotted black;padding:10px;background-color:#ffffff"></a>
-  </div>  
-</div>  
-  
+  <div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Remember that you can select pre-defined style templates in the following area:','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
+		<a href="<?php echo esc_attr(plugins_url('/images/selecting-templates.png', __FILE__)); ?>" target="_blank" rel="noopener noreferrer"><img src="<?php echo esc_attr(plugins_url('/images/selecting-templates.png', __FILE__)); ?>" width="400" style="max-width:100%;height:auto;border:1px solid var(--ahb-border);border-radius:6px;padding:8px;background:#ffffff;" alt="" /></a>
+	</div>
+</div>
+</div>

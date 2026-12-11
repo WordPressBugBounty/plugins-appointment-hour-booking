@@ -166,6 +166,53 @@ if ( $this->item != 0 ) {
 
 $table_name = $wpdb->prefix . 'cpappbk_messages';
 
+// Quick status tab filter (preserves base search/date/form filters)
+$base_cond = $cond;
+$ostatus   = isset( $_GET['ostatus'] ) ? sanitize_key( wp_unslash( $_GET['ostatus'] ) ) : 'all';
+$allowed_ostatus = array( 'all', 'approved', 'pending', 'cancelled', 'attended' );
+if ( ! in_array( $ostatus, $allowed_ostatus, true ) ) {
+    $ostatus = 'all';
+}
+
+$status_sql_map = array(
+    'approved'  => $wpdb->prepare( ' AND posted_data LIKE %s', '%"cancelled";s:0:""%' ),
+    'pending'   => $wpdb->prepare( ' AND posted_data LIKE %s', '%"cancelled";s:7:"Pending"%' ),
+    'cancelled' => $wpdb->prepare( ' AND (posted_data LIKE %s OR posted_data LIKE %s OR posted_data LIKE %s)', '%"cancelled";s:9:"Cancelled"%', '%"cancelled";s:21:"Cancelled by customer"%', '%"cancelled";s:8:"Rejected"%' ),
+    'attended'  => $wpdb->prepare( ' AND posted_data LIKE %s', '%"cancelled";s:8:"Attended"%' ),
+);
+
+// Compute quick tab counts in a single fast aggregate query
+// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+$tab_counts_sql = $wpdb->prepare(
+    "SELECT
+        COUNT(id) AS total_all,
+        SUM(CASE WHEN posted_data LIKE %s THEN 1 ELSE 0 END) AS total_approved,
+        SUM(CASE WHEN posted_data LIKE %s THEN 1 ELSE 0 END) AS total_pending,
+        SUM(CASE WHEN posted_data LIKE %s OR posted_data LIKE %s OR posted_data LIKE %s THEN 1 ELSE 0 END) AS total_cancelled,
+        SUM(CASE WHEN posted_data LIKE %s THEN 1 ELSE 0 END) AS total_attended
+     FROM {$table_name} WHERE 1=1 {$base_cond}",
+    '%"cancelled";s:0:""%',
+    '%"cancelled";s:7:"Pending"%',
+    '%"cancelled";s:9:"Cancelled"%',
+    '%"cancelled";s:21:"Cancelled by customer"%',
+    '%"cancelled";s:8:"Rejected"%',
+    '%"cancelled";s:8:"Attended"%'
+);
+// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+$tab_counts_row = $wpdb->get_row( $tab_counts_sql );
+
+$ostatus_counts = array(
+    'all'       => $tab_counts_row ? intval( $tab_counts_row->total_all ) : 0,
+    'approved'  => $tab_counts_row ? intval( $tab_counts_row->total_approved ) : 0,
+    'pending'   => $tab_counts_row ? intval( $tab_counts_row->total_pending ) : 0,
+    'cancelled' => $tab_counts_row ? intval( $tab_counts_row->total_cancelled ) : 0,
+    'attended'  => $tab_counts_row ? intval( $tab_counts_row->total_attended ) : 0,
+);
+
+if ( $ostatus !== 'all' && isset( $status_sql_map[ $ostatus ] ) ) {
+    $cond .= $status_sql_map[ $ostatus ];
+}
+
 // First Query: Pagination Count
 $count_query = "SELECT count(id) as ck FROM {$table_name} WHERE 1=1 {$cond} ORDER BY `time` DESC";
 // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -189,10 +236,16 @@ $reply_nonce = wp_create_nonce( 'cpappb_reply_nonce' );
 $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
 
 ?>
-<div class="wrap">
-    <h1 class="wp-heading-inline"><?php esc_html_e('Booking Orders','appointment-hour-booking'); ?> - <?php if ($this->item != 0) echo esc_html($myform[0]->form_name); else echo 'All forms'; ?></h1>
-    <a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="page-title-action">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
-    <hr class="wp-header-end">
+<div class="wrap ahb-admin-wrap">
+    <div class="ahb-header">
+        <div class="ahb-header-main">
+            <h1><?php esc_html_e('Booking Orders','appointment-hour-booking'); ?> &mdash; <?php if ($this->item != 0) echo esc_html($myform[0]->form_name); else echo 'All forms'; ?></h1>
+        </div>
+        <div class="ahb-header-actions">
+            <a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+        </div>
+    </div>
+<hr class="wp-header-end">
 
     <?php if ($message && !isset($_GET['ud'])) echo "<div id='setting-error-settings_updated' class='updated notice is-dismissible'><p><strong>".esc_html($message)."</strong></p></div>"; ?>
 
@@ -224,27 +277,42 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
          });
      }
 
-     // AJAX Toggle Payment
-     function cp_updateMessageItem(id, status, linkElement) {
-         var url = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>&anonce=<?php echo esc_js($nonce); ?>&cal=<?php echo intval($_GET["cal"]); ?>&list=1&status=' + status + '&lu=' + id + '&r=' + Math.random();
-         
-         var $link = jQuery(linkElement);
-         var $cell = $link.closest('tr').find('td').eq(4); // Target the Paid Status column
-         
-         $link.css('opacity', '0.5');
+     // AJAX Toggle Payment (works from either the Paid/Unpaid pill or the Toggle Payment row action)
+     function cp_updateMessageItem(id, status, triggerElement) {
+         var $trigger = jQuery(triggerElement);
+         var $tr      = $trigger.closest('tr');
+         if ($tr.data('ahbPaySaving')) return;
+         $tr.data('ahbPaySaving', true);
 
-         jQuery.get(url, function() {
-             $link.css('opacity', '1');
-             // Toggle the link status for next click
-             var newStatus = (status == '1') ? '0' : '1';
-             $link.attr('onclick', 'cp_updateMessageItem(' + id + ',' + newStatus + ', this);');
+         var url      = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>&anonce=<?php echo esc_js($nonce); ?>&cal=<?php echo intval($_GET["cal"]); ?>&list=1&status=' + status + '&lu=' + id + '&r=' + Math.random();
+         var $cell    = $tr.find('td.ahb-col-paid');
+         if (!$cell.length) $cell = $tr.find('td').eq(4);
+         var $rowLink = $tr.find('.ahb-toggle-payment-link');
+         var $pillBtn = $cell.find('.ahb-pill-toggle');
 
-             // Update the visual icon in the "Paid Status" column
-             if (status == '1') {
-                 $cell.html('<span class="dashicons dashicons-money-alt" style="color: green;" title="Paid"></span><br/><em style="font-size: 11px; color: #666;"><?php esc_html_e('Manually updated','appointment-hour-booking'); ?></em>');
+         $rowLink.css({'opacity': '0.5', 'pointer-events': 'none'});
+         $pillBtn.prop('disabled', true).css('opacity', '0.55');
+
+         jQuery.get(url).done(function() {
+             var isNowPaid  = (String(status) === '1');
+             var nextStatus = isNowPaid ? '0' : '1';
+
+             $rowLink.attr('onclick', 'cp_updateMessageItem(' + id + ',' + nextStatus + ', this);');
+
+             if (isNowPaid) {
+                 $cell.html(
+                     '<button type="button" class="ahb-pill ahb-pill-toggle is-paid" onclick="cp_updateMessageItem(' + id + ',0,this);" title="<?php echo esc_js(__('Click to mark as Unpaid','appointment-hour-booking')); ?>"><?php echo esc_js(__('Paid','appointment-hour-booking')); ?></button>' +
+                     '<div class="ahb-help-text" style="margin-top:4px;font-size:11px;"><?php echo esc_js(__('Manually updated','appointment-hour-booking')); ?></div>'
+                 );
              } else {
-                 $cell.html('<span class="dashicons dashicons-minus" style="color: #d63638;" title="Not Paid"></span>');
+                 $cell.html(
+                     '<button type="button" class="ahb-pill ahb-pill-toggle is-unpaid" onclick="cp_updateMessageItem(' + id + ',1,this);" title="<?php echo esc_js(__('Click to mark as Paid','appointment-hour-booking')); ?>"><?php echo esc_js(__('Unpaid','appointment-hour-booking')); ?></button>'
+                 );
              }
+         }).always(function() {
+             $tr.data('ahbPaySaving', false);
+             $rowLink.css({'opacity': '1', 'pointer-events': ''});
+             $cell.find('.ahb-pill-toggle').prop('disabled', false).css('opacity', '1');
          });
      }
 
@@ -322,6 +390,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
              document.forms.dex_table_form.c<?php echo intval($i); ?>.checked = ischecked;
          }
          <?php } ?>
+         if (typeof ahbRefreshSelectedBadge === 'function') ahbRefreshSelectedBadge();
      }
      function do_dexapp_print() {
           w=window.open();
@@ -331,14 +400,39 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
      }
     </script>
 
-    <div class="tablenav top">
-        <form action="admin.php" method="get" style="display:inline-block; margin-bottom: 10px;">
+    <?php
+    $pill_base_url = 'admin.php?page=' . urlencode( $this->menu_parameter )
+        . '&cal=' . intval( $this->item )
+        . '&list=1'
+        . '&dfrom=' . urlencode( ! empty( $_GET['dfrom'] ) ? sanitize_text_field( wp_unslash( $_GET['dfrom'] ) ) : '' )
+        . '&dto=' . urlencode( ! empty( $_GET['dto'] ) ? sanitize_text_field( wp_unslash( $_GET['dto'] ) ) : '' )
+        . '&search=' . urlencode( ! empty( $_GET['search'] ) ? sanitize_text_field( wp_unslash( $_GET['search'] ) ) : '' );
+    $ostatus_tabs = array(
+        'all'       => __( 'All', 'appointment-hour-booking' ),
+        'approved'  => __( 'Approved', 'appointment-hour-booking' ),
+        'pending'   => __( 'Pending', 'appointment-hour-booking' ),
+        'cancelled' => __( 'Cancelled / Rejected', 'appointment-hour-booking' ),
+        'attended'  => __( 'Attended', 'appointment-hour-booking' ),
+    );
+    ?>
+    <div class="ahb-filter-pills" role="navigation" aria-label="<?php esc_attr_e('Filter bookings by status','appointment-hour-booking'); ?>">
+        <?php foreach ( $ostatus_tabs as $tab_key => $tab_label ) : ?>
+            <a href="<?php echo esc_url( $pill_base_url . '&ostatus=' . $tab_key ); ?>" class="ahb-filter-pill<?php echo ( $ostatus === $tab_key ) ? ' is-active' : ''; ?>">
+                <span><?php echo esc_html( $tab_label ); ?></span>
+                <span class="ahb-filter-pill-count"><?php echo intval( $ostatus_counts[ $tab_key ] ); ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="tablenav top ahb-orders-toolbar">
+        <form action="admin.php" method="get">
             <input type="hidden" name="page" value="<?php echo esc_attr($this->menu_parameter); ?>" />
             <input type="hidden" name="cal" value="<?php echo esc_attr($this->item); ?>" />
             <input type="hidden" name="list" value="1" />
+            <input type="hidden" name="ostatus" value="<?php echo esc_attr($ostatus); ?>" />
             <input type="hidden" name="anonce" value="<?php echo esc_attr($nonce); ?>" />
             
-            <div class="alignleft actions ahbno-wrap-div">
+            <div class="actions ahbno-wrap-div">
                 <select id="cal" name="cal" class="selectmh">
                     <?php if ($current_user_access) { ?> <option value="0">[<?php esc_html_e('All Items','appointment-hour-booking'); ?>]</option><?php } ?>
                     <?php
@@ -353,41 +447,14 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                     ?>
                 </select>
                 
-                <input  type="search" name="search" placeholder="<?php esc_attr_e('Search...','appointment-hour-booking'); ?>" value="<?php echo esc_attr((!empty($_GET["search"])?sanitize_text_field($_GET["search"]):'')); ?>">
+                <input type="search" name="search" placeholder="<?php esc_attr_e('Search...','appointment-hour-booking'); ?>" value="<?php echo esc_attr((!empty($_GET["search"])?sanitize_text_field($_GET["search"]):'')); ?>">
                 <input autocomplete="off" type="date" id="dfrom" name="dfrom" placeholder="<?php esc_attr_e('From','appointment-hour-booking'); ?>" value="<?php echo esc_attr((!empty($_GET["dfrom"])?sanitize_text_field($_GET["dfrom"]):'')); ?>" size="10">
                 <input autocomplete="off" type="date" id="dto" name="dto" placeholder="<?php esc_attr_e('To','appointment-hour-booking'); ?>" value="<?php echo esc_attr((!empty($_GET["dto"])?sanitize_text_field($_GET["dto"]):'')); ?>" size="10">
                 
-                <input type="submit" name="ds" value="<?php esc_html_e('Filter','appointment-hour-booking'); ?>" class="button buttonnf">
+                <input type="submit" name="ds" value="<?php esc_html_e('Filter','appointment-hour-booking'); ?>" class="button button-primary buttonnf">
                 <input type="submit" name="<?php echo esc_attr($this->prefix); ?>_csv1" value="<?php esc_html_e('Export CSV','appointment-hour-booking'); ?>" class="button buttonnf">
             </div>
         </form>
-
-        <style>
-            /* Force exact standard WordPress List Table pagination styling to override plugin conflicts */
-            .ahb-wp-pagination { float: right; display: flex; align-items: center; margin-top: 3px; color: #3c434a; font-size: 13px; }
-            .ahb-wp-pagination .displaying-num { margin-right: 7px; }
-            .ahb-wp-pagination .pagination-links { display: flex; align-items: center; }
-            .ahb-wp-pagination .pagination-links .button { 
-                margin: 0 2px; 
-                padding: 0 4px; 
-                min-width: 30px; 
-                min-height: 30px; 
-                line-height: 28px; 
-                text-align: center; 
-                display: inline-block;
-                box-sizing: border-box;
-                border: 1px solid #8c8f94;
-                border-radius: 3px;
-                background: #f6f7f7;
-                color: #2271b1;
-                text-decoration: none;
-                font-weight: normal;
-            }
-            .ahb-wp-pagination .pagination-links .button.disabled { border-color: #dcdcde; color: #a7aaad; background: #f6f7f7; cursor: default; }
-            .ahb-wp-pagination .pagination-links .button:hover:not(.disabled) { background: #f0f0f1; border-color: #0a4b78; color: #0a4b78; }
-            .ahb-wp-pagination .paging-input { margin: 0 4px; display: inline-flex; align-items: center; }
-            .ahb-wp-pagination .paging-input input { width: 40px !important; margin: 0 4px; text-align: center; border: 1px solid #8c8f94; border-radius: 3px; line-height: 2; min-height: 30px; padding: 0 4px; color: #2c3338; }
-        </style>
 
         <div class="tablenav-pages ahb-wp-pagination<?php if($total_pages <= 1) echo ' one-page'; ?>">
             <?php if ( $total_pages > 0 ) : ?>
@@ -398,7 +465,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                 
                 <?php 
                 // Build the base URL for the pagination links
-                $base_url = 'admin.php?page='.esc_attr($this->menu_parameter).'&cal='.intval($this->item).'&list=1&dfrom='.urlencode(sanitize_text_field((!empty($_GET["dfrom"])?sanitize_text_field($_GET["dfrom"]):''))).'&dto='.urlencode(sanitize_text_field((!empty($_GET["dto"])?sanitize_text_field($_GET["dto"]):''))).'&search='.urlencode($this->clean_sanitize((!empty($_GET["search"])?sanitize_text_field(wp_unslash($_GET["search"])):'')));
+                $base_url = 'admin.php?page='.esc_attr($this->menu_parameter).'&cal='.intval($this->item).'&list=1&ostatus='.urlencode($ostatus).'&dfrom='.urlencode(sanitize_text_field((!empty($_GET["dfrom"])?sanitize_text_field($_GET["dfrom"]):''))).'&dto='.urlencode(sanitize_text_field((!empty($_GET["dto"])?sanitize_text_field($_GET["dto"]):''))).'&search='.urlencode($this->clean_sanitize((!empty($_GET["search"])?sanitize_text_field(wp_unslash($_GET["search"])):'')));
                 ?>
                 <span class="pagination-links">
                     <?php if ( $current_page == 1 ) : ?>
@@ -475,7 +542,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                     <th scope="row" class="check-column"><input type="checkbox" name="c<?php echo intval($i); ?>" value="<?php echo intval($events[$i]->id); ?>" /></th>
                     <td><?php echo intval($events[$i]->id); ?></td>
                     <td><?php echo esc_html($this->format_date(substr($events[$i]->time,0,16)).gmdate(" H:i",strtotime($events[$i]->time))); ?></td>
-                    <td><?php if ( $is_anonymized ) : ?><span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#f0f0f1;border:1px solid #dcdcde;color:#50575e;font-size:11.5px;font-weight:600;" title="<?php echo esc_attr( $posted_data['gdpr_anonymized'] ); ?>">🔒 <?php esc_html_e('Anonymized', 'appointment-hour-booking'); ?></span><?php else : ?><a href="mailto:<?php echo esc_attr(sanitize_email($events[$i]->notifyto)); ?>"><?php echo esc_html(sanitize_email($events[$i]->notifyto)); ?></a><?php endif; ?></td>
+                    <td><?php if ( $is_anonymized ) : ?><span class="ahb-pill is-anonymized" title="<?php echo esc_attr( $posted_data['gdpr_anonymized'] ); ?>"><span class="dashicons dashicons-lock" aria-hidden="true" style="font-size:13px;width:13px;height:13px;line-height:1;"></span><?php esc_html_e('Anonymized', 'appointment-hour-booking'); ?></span><?php else : ?><a href="mailto:<?php echo esc_attr(sanitize_email($events[$i]->notifyto)); ?>"><?php echo esc_html(sanitize_email($events[$i]->notifyto)); ?></a><?php endif; ?></td>
                     <td class="ahbmessage">
                       <div class="ahbmessagemw">
                         <?php
@@ -509,12 +576,17 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                         ?>
                        </div>
                     </td>
-                    <td align="center">
+                    <td align="center" class="ahb-col-paid">
                         <?php 
                         $is_paid = (!empty($posted_data["paid"]) && $posted_data["paid"]=='1');
-                        echo '<span class="dashicons dashicons-'.($is_paid ? 'money-alt" style="color: green;" title="Paid"' : 'minus" style="color: #d63638;" title="Not Paid"').'></span>'; 
+                        $pay_next_status = $is_paid ? 0 : 1;
                         if ($is_paid) {
-                            echo '<br/><em style="font-size: 11px; color: #666;">'.esc_html($posted_data["payment_type"]).'</em>';
+                            echo '<button type="button" class="ahb-pill ahb-pill-toggle is-paid" onclick="cp_updateMessageItem('.intval($events[$i]->id).','.$pay_next_status.',this);" title="'.esc_attr__('Click to mark as Unpaid','appointment-hour-booking').'">'.esc_html__('Paid','appointment-hour-booking').'</button>';
+                            if (!empty($posted_data["payment_type"])) {
+                                echo '<div class="ahb-help-text" style="margin-top:4px;font-size:11px;">'.esc_html($posted_data["payment_type"]).'</div>';
+                            }
+                        } else {
+                            echo '<button type="button" class="ahb-pill ahb-pill-toggle is-unpaid" onclick="cp_updateMessageItem('.intval($events[$i]->id).','.$pay_next_status.',this);" title="'.esc_attr__('Click to mark as Paid','appointment-hour-booking').'">'.esc_html__('Unpaid','appointment-hour-booking').'</button>';
                         }
                         ?>
                     </td>
@@ -530,7 +602,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                               data-message="<?php echo esc_attr(trim($raw_data)); ?>"
                               onclick="cp_openReplyModal(this);"><?php esc_html_e('Reply','appointment-hour-booking'); ?></a> | </span>
                           <?php } ?>
-                          <span class="edit"><a href="javascript:void(0);" onclick="cp_updateMessageItem(<?php echo intval($events[$i]->id); ?>,<?php echo ($is_paid ? '0' : '1'); ?>, this);"><?php esc_html_e('Toggle Payment','appointment-hour-booking'); ?></a> | </span>
+                          <span class="edit"><a href="javascript:void(0);" class="ahb-toggle-payment-link" onclick="cp_updateMessageItem(<?php echo intval($events[$i]->id); ?>,<?php echo ($is_paid ? '0' : '1'); ?>, this);"><?php esc_html_e('Toggle Payment','appointment-hour-booking'); ?></a> | </span>
                           <?php if ( ! $is_anonymized ) { ?>
                           <span class="inline"><a href="javascript:void(0);" onclick="cp_resendMessageItem(<?php echo intval($events[$i]->id); ?>, this);"><?php esc_html_e('Resend Email','appointment-hour-booking'); ?></a> | </span>
                           <?php if ( $events[$i]->notifyto != $this->blocked_by_admin_indicator ) { ?>
@@ -546,17 +618,17 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
             </table>
             </div>
             
-            <div class="ahbnoprint tablenav bottom" style="margin-top: 15px;">
+            <div class="ahbnoprint tablenav bottom ahb-orders-bottom-bar">
                 <div class="alignleft actions">
+                    <span id="ahb_selected_count" class="ahb-selection-badge" aria-live="polite"></span>
                     <?php $this->render_status_box('statusbox_markeditems', ''); ?>
                     <input class="button" type="button" name="pbutton" value="<?php esc_html_e('Apply Status','appointment-hour-booking'); ?>" onclick="cp_statusmarked();" />
-                    <input class="button" type="button" name="pbutton" value="<?php esc_html_e('Delete Selected','appointment-hour-booking'); ?>" onclick="cp_deletemarked();" style="margin-left: 10px;" /> 
+                    <input class="button" type="button" name="pbutton" value="<?php esc_html_e('Delete Selected','appointment-hour-booking'); ?>" onclick="cp_deletemarked();" />
                 </div>
                 <div class="alignright actions">
-                    <input class="button" type="button" value="<?php esc_html_e('Print List','appointment-hour-booking'); ?>" onclick="do_dexapp_print();" style="margin-right:20px;" />
+                    <input class="button" type="button" value="<?php esc_html_e('Print List','appointment-hour-booking'); ?>" onclick="do_dexapp_print();" />
                     <input class="button button-link-delete" type="button" name="pbutton" value="<?php esc_html_e('Delete ALL Bookings','appointment-hour-booking'); ?>" onclick="cp_deleteall();" />
                 </div>
-                <div class="clear"></div>
             </div>
         </form>
     </div>
@@ -568,197 +640,55 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
     if ($dformatc == 'd M, y') $dformatc = 'dd/mm/yy';
 ?>
  var $j = jQuery.noConflict();
+ function ahbOrderStatusKey(val) {
+    var v = (val || '').toLowerCase();
+    if (v === '') return 'approved';
+    if (v === 'pending') return 'pending';
+    if (v === 'attended') return 'attended';
+    if (v === 'rejected') return 'rejected';
+    if (v.indexOf('cancel') !== -1) return 'cancelled';
+    return '';
+ }
+ function ahbRefreshSelectedBadge() {
+    var count = $j('#the-list input[type="checkbox"]:checked').length;
+    var $badge = $j('#ahb_selected_count');
+    if (count > 0) {
+        $badge.text(count + ' <?php echo esc_js(__('selected','appointment-hour-booking')); ?>').addClass('is-visible');
+    } else {
+        $badge.removeClass('is-visible').text('');
+    }
+ }
  $j(function() {
-    // Bind AJAX onchange listener for status dropdowns
+    // Bind AJAX onchange listener & color coding for status dropdowns
     $j("select[id^='sb']").each(function() {
         var idAttr = $j(this).attr('id');
-        // Make sure we only catch item statuses (sb123) and not things like sbmi (statusbox_markeditems)
         if (/^sb\d+$/.test(idAttr)) {
+            $j(this).attr('data-status', ahbOrderStatusKey($j(this).val()));
             $j(this).on('change', function() {
+                $j(this).attr('data-status', ahbOrderStatusKey($j(this).val()));
                 var id = idAttr.replace('sb', '');
                 cp_UpsItem(id);
             });
         }
     });
+    // Track checked rows for bulk selection counter
+    $j('#the-list, #cb').on('change', 'input[type="checkbox"]', ahbRefreshSelectedBadge);
+    // Allow closing AI Reply modal on backdrop click or Escape key
+    $j('#cpappb-reply-modal').on('click', function(e) {
+        if (e.target === this) {
+            this.style.display = 'none';
+        }
+    });
+    $j(document).on('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var modal = document.getElementById('cpappb-reply-modal');
+            if (modal && modal.style.display === 'block') {
+                modal.style.display = 'none';
+            }
+        }
+    });
  });
 </script>
-
-<style>
-/* Modal Overlay & Box */
-#cpappb-reply-modal {
-    display: none;
-    position: fixed;
-    z-index: 99999;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.6);
-    overflow-y: auto;
-}
-.cpappb-modal-content {
-    background: #fff;
-    width: 90%;
-    max-width: 620px;
-    margin: 4% auto;
-    padding: 24px 28px;
-    border-radius: 8px;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
-    box-sizing: border-box;
-}
-.cpappb-modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid #dcdcde;
-    padding-bottom: 14px;
-    margin-bottom: 16px;
-}
-.cpappb-modal-header h2 {
-    margin: 0 !important;
-    font-size: 18px;
-    color: #1d2327;
-}
-.cpappb-modal-close {
-    background: none;
-    border: none;
-    font-size: 22px;
-    line-height: 1;
-    color: #646970;
-    cursor: pointer;
-    padding: 0 4px;
-}
-.cpappb-modal-close:hover {
-    color: #d63638;
-}
-.cpappb-modal-field {
-    margin-bottom: 14px;
-}
-.cpappb-modal-field label {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 6px;
-    color: #1d2327;
-}
-.cpappb-modal-field input[type="email"],
-.cpappb-modal-field input[type="text"],
-.cpappb-modal-field textarea {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid #8c8f94;
-    border-radius: 4px;
-    box-sizing: border-box;
-}
-.cpappb-ai-box {
-    background: #f0f6fc;
-    padding: 14px 16px;
-    border-left: 4px solid #2271b1;
-    border-radius: 4px;
-    margin-bottom: 16px;
-}
-.cpappb-ai-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-}
-.cpappb-ai-toggle-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    color: #1d2327;
-    cursor: pointer;
-    user-select: none;
-}
-.cpappb-switch {
-    position: relative;
-    display: inline-block;
-    width: 38px;
-    height: 20px;
-}
-.cpappb-switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-.cpappb-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #8c8f94;
-    transition: .2s;
-    border-radius: 20px;
-}
-.cpappb-slider:before {
-    position: absolute;
-    content: "";
-    height: 14px;
-    width: 14px;
-    left: 3px;
-    bottom: 3px;
-    background-color: #fff;
-    transition: .2s;
-    border-radius: 50%;
-}
-.cpappb-switch input:checked + .cpappb-slider {
-    background-color: #2271b1;
-}
-.cpappb-switch input:checked + .cpappb-slider:before {
-    transform: translateX(18px);
-}
-.cpappb-ai-notice {
-    margin: 8px 0 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: #3c434a;
-}
-.cpappb-ai-controls {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid #d0e3f5;
-}
-.cpappb-ai-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-top: 8px;
-}
-.cpappb-ai-row input[type="text"] {
-    flex: 1;
-    margin: 0 !important;
-    padding: 8px 10px;
-}
-#cpappb-reply-modal .button {
-    float: none !important;
-    margin: 0 !important;
-    padding: 8px 18px !important;
-    height: auto !important;
-    line-height: 1.4 !important;
-    font-size: 13px !important;
-    border-radius: 4px !important;
-    cursor: pointer;
-    white-space: nowrap;
-}
-.cpappb-modal-footer {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 12px;
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid #dcdcde;
-    clear: both;
-}
-#cpappb-reply-status {
-    margin-right: auto;
-    font-weight: 600;
-}
-</style>
 
 <!-- AI-Assisted Reply Modal -->
 <div id="cpappb-reply-modal">

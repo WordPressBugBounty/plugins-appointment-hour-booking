@@ -51,53 +51,39 @@ if(!function_exists( 'codepeople_add_promote_banner' ))
 			{
 				?>
 				<style>
-					#codepeople-review-banner{width:calc( 100% - 20px );width:-webkit-calc( 100% - 20px );width:-moz-calc( 100% - 20px );width:-o-calc( 100% - 20px );border:10px solid #1582AB;background:#FFF;display:table;margin-top:10px;}
-					#codepeople-review-banner form{float:left; padding:0 5px;}
-					#codepeople-review-banner .codepeople-review-banner-picture{width:120px;padding:10px 10px 10px 10px;float:left;text-align:center;}
-					#codepeople-review-banner .codepeople-review-banner-content{float: left;padding:10px;width: calc( 100% - 160px );width: -webkit-calc( 100% - 160px );width: -moz-calc( 100% - 160px );width: -o-calc( 100% - 160px );}
-					#codepeople-review-banner  .codepeople-review-banner-buttons{padding-top:20px;}
-					#codepeople-review-banner  .no-thank-button,
-					#codepeople-review-banner  .main-button{height: 28px;border-width:1px;border-style:solid;border-radius:5px;text-decoration: none;}
-					#codepeople-review-banner  .main-button{background: #0085ba;border-color: #0073aa #006799 #006799;-webkit-box-shadow: 0 1px 0 #006799;box-shadow: 0 1px 0 #006799;color: #fff;text-decoration: none;text-shadow: 0 -1px 1px #006799,1px 0 1px #006799,0 1px 1px #006799,-1px 0 1px #006799;}
-					#codepeople-review-banner  .no-thank-button {color: #555;border-color: #cccccc;background: #f7f7f7;-webkit-box-shadow: 0 1px 0 #cccccc;box-shadow: 0 1px 0 #cccccc;vertical-align: top;}
-					#codepeople-review-banner  .main-button:hover,#codepeople-review-banner  .main-button:focus{background: #008ec2;border-color: #006799;color: #fff;}
-					#codepeople-review-banner  .no-thank-button:hover,
-					#codepeople-review-banner  .no-thank-button:focus{background: #fafafa;border-color: #999;color: #23282d;}
-					@media screen AND (max-width:760px)
-					{
-						#codepeople-review-banner{position:relative;top:50px;}
-						#codepeople-review-banner .codepeople-review-banner-picture{display:none;}
-						#codepeople-review-banner .codepeople-review-banner-content{width:calc( 100% - 20px );width:-webkit-calc( 100% - 20px );width:-moz-calc( 100% - 20px );width:-o-calc( 100% - 20px );}
-					}
+					#codepeople-review-banner{display:flex;align-items:flex-start;gap:16px;width:calc(100% - 20px);margin:14px 20px 10px 0;padding:16px 20px;background:#fff;border:1px solid #dcdcde;border-left:4px solid #2271b1;border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.05);box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;}
+					#codepeople-review-banner .codepeople-review-banner-picture img{width:64px;height:64px;border-radius:50%;border:1px solid #dcdcde;display:block;}
+					#codepeople-review-banner .codepeople-review-banner-content{flex:1;min-width:0;}
+					#codepeople-review-banner .codepeople-review-banner-text p{margin:0 0 12px 0;font-size:13.5px;line-height:1.5;color:#1d2327;}
+					#codepeople-review-banner .codepeople-review-banner-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}
+					#codepeople-review-banner .codepeople-review-banner-buttons form{margin:0;}
+					#codepeople-review-banner .codepeople-review-banner-support{margin:10px 0 0 0;font-size:12.5px;color:#50575e;}
+					@media screen and (max-width:760px){#codepeople-review-banner{flex-direction:column;}#codepeople-review-banner .codepeople-review-banner-picture{display:none;}}
 				</style>
 				<div id="codepeople-review-banner">
 					<div class="codepeople-review-banner-picture">
-						<img alt="" src="https://secure.gravatar.com/avatar/c0662edcefb5a4e2ab12803856ba2358?s=150&amp;d=mm&amp;r=g" style="width:80px;">
+						<img alt="" src="https://secure.gravatar.com/avatar/c0662edcefb5a4e2ab12803856ba2358?s=150&amp;d=mm&amp;r=g" />
 					</div>
 					<div class="codepeople-review-banner-content">
 						<div class="codepeople-review-banner-text">
-							<p>Hey, I noticed you are using the "<?php print esc_html($plugin_data[ 'plugin_name' ]); ?>" plugin – <strong>that’s awesome!</strong> Could you please do me a <strong>BIG</strong> favor and <a href="https://wordpress.org/support/plugin/appointment-hour-booking/reviews/#new-post" style="color:#1582AB;font-weight:bold;text-decoration: underline;">give it a 5-star rating on WordPress</a>? Just to help us spread the word and boost our motivation. <strong>Thank you!</strong></p>
+							<p>Hey, I noticed you are using the "<?php print esc_html($plugin_data[ 'plugin_name' ]); ?>" plugin &ndash; <strong>that&rsquo;s awesome!</strong> Could you please do me a <strong>BIG</strong> favor and <a href="https://wordpress.org/support/plugin/appointment-hour-booking/reviews/#new-post" style="color:#2271b1;font-weight:600;text-decoration:underline;">give it a 5-star rating on WordPress</a>? Just to help us spread the word and boost our motivation. <strong>Thank you!</strong></p>
 						</div>
 						<div class="codepeople-review-banner-buttons">
 							<form method="post" target="_blank">
-								<button class="main-button" onclick="jQuery(this).closest('[id=\'codepeople-review-banner\']').hide();">Ok, you deserve it</button>
+								<button class="button button-primary" onclick="jQuery(this).closest('[id='codepeople-review-banner']').hide();">Ok, you deserve it</button>
 								<input type="hidden" name="codepeople_promote_banner_plugin" value="<?php echo esc_attr($plugin_slug); ?>" />
 								<input type="hidden" name="codepeople_promote_banner_action" value="set-review" />
 								<input type="hidden" name="codepeople_promote_banner_nonce" value="<?php echo esc_attr(wp_create_nonce(__FILE__)); ?>" />
 							</form>
 							<form method="post">
-								<button class="no-thank-button">No Thanks</button>
+								<button class="button button-secondary">No Thanks</button>
 								<input type="hidden" name="codepeople_promote_banner_plugin" value="<?php echo esc_attr($plugin_slug); ?>" />
 								<input type="hidden" name="codepeople_promote_banner_action" value="not-thanks" />
 								<input type="hidden" name="codepeople_promote_banner_nonce" value="<?php echo esc_attr(wp_create_nonce(__FILE__)); ?>" />
 							</form>
-							<div style="clear:both;display:block;"></div>
-                            <br />
-                            <p>Need help using the plugin? Feel free to <a href="https://wordpress.org/support/plugin/appointment-hour-booking">open a support ticket</a> and I will be happy to help you!</p>
 						</div>
-						<div style="clear:both;"></div>
+						<p class="codepeople-review-banner-support">Need help using the plugin? Feel free to <a href="https://wordpress.org/support/plugin/appointment-hour-booking">open a support ticket</a> and I will be happy to help you!</p>
 					</div>
-					<div style="clear:both;"></div>
 				</div>
 				<?php
 				return;

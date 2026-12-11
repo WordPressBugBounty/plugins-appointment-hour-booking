@@ -111,74 +111,58 @@ function getDaily($arr, $is_incoming = false)
 }
 
 ?>
-<div class="ahb-statssection-header"><h2><?php esc_html_e('Submission time stats (date in which the appointment request was received)','appointment-hour-booking')?></h2></div>
-<div class="container">  
-  <div class="col4">  
-    <div class="ahb-graphs" >
-    	<div class="ahb-statssection-header">
-    		<h3><?php esc_html_e('Incoming - Monthly Stats (lastest 12 months)','appointment-hour-booking'); ?></h3>
-    	</div>
-    	<div class="ahb-statssection">
-            <canvas id="chartMonthlyIncoming" label="<?php esc_html_e('Submissions','appointment-hour-booking'); ?>" <?php (getMonthly($monthly_incoming, true)); ?> ></canvas>
-    	</div>
-    </div> 
+<h2 class="ahb-section-heading"><?php esc_html_e('Submission time stats (date in which the appointment request was received)','appointment-hour-booking')?></h2>
+<div class="ahb-stats-grid ahb-stats-grid--3">
+  <div class="ahb-graphs">
+    <div class="ahb-statssection-header">
+      <h3><?php esc_html_e('Incoming - Monthly Stats (last 12 months)','appointment-hour-booking'); ?></h3>
+    </div>
+    <div class="ahb-statssection">
+      <canvas id="chartMonthlyIncoming" label="<?php esc_html_e('Submissions','appointment-hour-booking'); ?>" <?php (getMonthly($monthly_incoming, true)); ?> ></canvas>
+    </div>
   </div>
-  <div class="col4">  
-    <div class="ahb-graphs" >
-    	<div class="ahb-statssection-header">
-    		<h3><?php esc_html_e('Incoming - Weekly Stats (lastest 12 weeks)','appointment-hour-booking'); ?></h3>
-    	</div>
-    	<div class="ahb-statssection">
-            <canvas id="chartWeeklyIncoming" label="<?php esc_html_e('Submissions','appointment-hour-booking'); ?>" <?php (getWeekly($weekly_incoming, true)); ?> ></canvas>
-    	</div>
-    </div> 
+  <div class="ahb-graphs">
+    <div class="ahb-statssection-header">
+      <h3><?php esc_html_e('Incoming - Weekly Stats (last 12 weeks)','appointment-hour-booking'); ?></h3>
+    </div>
+    <div class="ahb-statssection">
+      <canvas id="chartWeeklyIncoming" label="<?php esc_html_e('Submissions','appointment-hour-booking'); ?>" <?php (getWeekly($weekly_incoming, true)); ?> ></canvas>
+    </div>
   </div>
-  <div class="col4">  
-    <div class="ahb-graphs" >
-    	<div class="ahb-statssection-header">
-    		<h3><?php esc_html_e('Daily Stats(next 30 days)','appointment-hour-booking'); ?></h3>
-    	</div>
-    	<div class="ahb-statssection">
-            <canvas id="chartDailyIncoming" label="<?php esc_html_e('Submissions','appointment-hour-booking'); ?>" <?php (getDaily($daily_incoming, true)); ?>  ></canvas>
-    	</div>
-    </div> 
-  </div> 
+  <div class="ahb-graphs">
+    <div class="ahb-statssection-header">
+      <h3><?php esc_html_e('Incoming - Daily Stats (last 30 days)','appointment-hour-booking'); ?></h3>
+    </div>
+    <div class="ahb-statssection">
+      <canvas id="chartDailyIncoming" label="<?php esc_html_e('Submissions','appointment-hour-booking'); ?>" <?php (getDaily($daily_incoming, true)); ?>  ></canvas>
+    </div>
+  </div>
 </div>
 
-<div class="ahb-statssection-header margin-top-15"><h2><?php esc_html_e('Booked times stats (appointment date)','appointment-hour-booking')?></h2></div>
-<div class="container">
-  <div class="col4">  
-    <div class="ahb-graphs" >
-    	<div class="ahb-statssection-header">
-    		<h3><?php esc_html_e('Monthly Stats (next 12 months)','appointment-hour-booking'); ?></h3>
-    	</div>
-    	<div class="ahb-statssection">
-            <canvas id="chartMonthly" label="<?php esc_html_e('Booked times','appointment-hour-booking'); ?>" <?php (getMonthly($monthly)); ?> ></canvas>
-    	</div>
-    </div> 
+<h2 class="ahb-section-heading"><?php esc_html_e('Booked times stats (appointment date)','appointment-hour-booking')?></h2>
+<div class="ahb-stats-grid ahb-stats-grid--3">
+  <div class="ahb-graphs">
+    <div class="ahb-statssection-header">
+      <h3><?php esc_html_e('Monthly Stats (next 12 months)','appointment-hour-booking'); ?></h3>
+    </div>
+    <div class="ahb-statssection">
+      <canvas id="chartMonthly" label="<?php esc_html_e('Booked times','appointment-hour-booking'); ?>" <?php (getMonthly($monthly)); ?> ></canvas>
+    </div>
   </div>
-  <div class="col4">  
-    <div class="ahb-graphs" >
-    	<div class="ahb-statssection-header">
-    		<h3><?php esc_html_e('Weekly Stats (next 12 weeks)','appointment-hour-booking'); ?></h3>
-    	</div>
-    	<div class="ahb-statssection">
-            <canvas id="chartWeekly" label="<?php esc_html_e('Booked times','appointment-hour-booking'); ?>" <?php (getWeekly($weekly)); ?> ></canvas>
-    	</div>
-    </div> 
+  <div class="ahb-graphs">
+    <div class="ahb-statssection-header">
+      <h3><?php esc_html_e('Weekly Stats (next 12 weeks)','appointment-hour-booking'); ?></h3>
+    </div>
+    <div class="ahb-statssection">
+      <canvas id="chartWeekly" label="<?php esc_html_e('Booked times','appointment-hour-booking'); ?>" <?php (getWeekly($weekly)); ?> ></canvas>
+    </div>
   </div>
-  <div class="col4">  
-    <div class="ahb-graphs" >
-    	<div class="ahb-statssection-header">
-    		<h3><?php esc_html_e('Daily Stats(next 30 days)','appointment-hour-booking'); ?></h3>
-    	</div>
-    	<div class="ahb-statssection">
-            <canvas id="chartDaily" label="<?php esc_html_e('Booked times','appointment-hour-booking'); ?>" <?php (getDaily($daily)); ?>  ></canvas>
-    	</div>
-    </div> 
-  </div> 
+  <div class="ahb-graphs">
+    <div class="ahb-statssection-header">
+      <h3><?php esc_html_e('Daily Stats (next 30 days)','appointment-hour-booking'); ?></h3>
+    </div>
+    <div class="ahb-statssection">
+      <canvas id="chartDaily" label="<?php esc_html_e('Booked times','appointment-hour-booking'); ?>" <?php (getDaily($daily)); ?>  ></canvas>
+    </div>
+  </div>
 </div>
-<style>
-#cTable th{background:#ccc}
-#cTable td{vertical-align:top}
-</style>

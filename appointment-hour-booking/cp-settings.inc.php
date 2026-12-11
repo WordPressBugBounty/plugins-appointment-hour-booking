@@ -56,39 +56,6 @@ else if (isset($_GET["gotab"]))
 $nonce = wp_create_nonce( 'cpappb_actions_admin' );
 
 ?>
-<style>
-	.ahb-tab{display:none;}
-	.ahb-tab label{font-weight:600;}
-	.tab-active{display:block;}
-	.ahb-code-editor-container{border:1px solid #DDDDDD;margin-bottom:20px;}
-	.ahb-gdpr-card{background:#fff;border:1px solid #dcdcde;border-radius:6px;padding:18px 22px;margin-top:16px;max-width:1040px;}
-	.ahb-gdpr-card-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid #e5e7eb;padding-bottom:12px;margin-bottom:14px;}
-	.ahb-gdpr-card-header h2{margin:0;padding:0;}
-	.ahb-gdpr-links{display:flex;gap:8px;flex-wrap:wrap;}
-	.ahb-gdpr-utilities{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;}
-
-.ahb-csssample { margin-top: 15px; margin-left:20px;  margin-right:20px;}
-.ahb-csssampleheader {
-  font-weight: bold;
-  background: #dddddd;
-	padding:10px 20px;-webkit-box-shadow: 0px 2px 2px 0px rgba(100, 100, 100, 0.1);-moz-box-shadow:    0px 2px 2px 0px rgba(100, 100, 100, 0.1);box-shadow:         0px 2px 2px 0px rgba(100, 100, 100, 0.1);
-}
-.ahb-csssamplecode {     background: #f4f4f4;
-    border: 1px solid #ddd;
-    border-left: 3px solid #f36d33;
-    color: #666;
-    page-break-inside: avoid;
-    font-family: monospace;
-    font-size: 15px;
-    line-height: 1.6;
-    margin-bottom: 1.6em;
-    max-width: 100%;
-    overflow: auto;
-    padding: 1em 1.5em;
-    display: block;
-    word-wrap: break-word;
-}
-</style>
 <script>
 // Move to an external file
 jQuery(function(){
@@ -141,9 +108,52 @@ jQuery(function(){
 			?>
 		}
 	);
+
+	// Add one-click Copy button to each Sample Styles card (except informational link card)
+	$('.ahb-csssample').each(function(){
+		var $card = $(this);
+		var $code = $card.find('.ahb-csssamplecode');
+		if ($code.find('a').length > 0) return;
+		var $btn = $('<button type="button" class="ahb-copy-snippet-btn"><?php echo esc_js(__('Copy','appointment-hour-booking')); ?></button>');
+		$btn.on('click', function(){
+			var txt = $.trim($code.text());
+			function done(){
+				$btn.addClass('is-copied').text('<?php echo esc_js(__('Copied!','appointment-hour-booking')); ?>');
+				setTimeout(function(){
+					$btn.removeClass('is-copied').text('<?php echo esc_js(__('Copy','appointment-hour-booking')); ?>');
+				}, 1500);
+			}
+			if (navigator.clipboard && window.isSecureContext) {
+				navigator.clipboard.writeText(txt).then(done).catch(fallbackCopy);
+			} else {
+				fallbackCopy();
+			}
+			function fallbackCopy(){
+				var ta = document.createElement('textarea');
+				ta.value = txt;
+				ta.style.position = 'fixed';
+				ta.style.left = '-9999px';
+				document.body.appendChild(ta);
+				ta.select();
+				try { document.execCommand('copy'); done(); } catch(e){}
+				document.body.removeChild(ta);
+			}
+		});
+		$card.find('.ahb-csssampleheader').append($btn);
+	});
 });
 </script>
-<h1><?php esc_html_e('Appointment Hour Booking - General Settings','appointment-hour-booking'); ?></h1>
+<div class="wrap ahb-admin-wrap">
+<div class="ahb-header">
+	<div class="ahb-header-main">
+		<h1><?php esc_html_e('Appointment Hour Booking - General Settings','appointment-hour-booking'); ?></h1>
+		<p class="ahb-header-subtitle"><?php esc_html_e('Configure global email reports, CSV export rules, schedule views, privacy controls, and custom CSS/JS.','appointment-hour-booking'); ?></p>
+	</div>
+	<div class="ahb-header-actions">
+		<a href="<?php echo esc_url(admin_url('admin.php?page='.$this->menu_parameter)); ?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+	</div>
+</div>
+<hr class="wp-header-end">
 
 <?php
     if (isset($message) && $message != '') echo "<div id='setting-error-settings_updated' class='updated'><h2>".esc_html($message)."</h2></div>";
@@ -157,7 +167,7 @@ jQuery(function(){
     <?php } ?>
     <a href="javascript:void(0);" class="nav-tab<?php if ($gotab == 'miscsettings') echo ' nav-tab-active'; ?>"  data-tab="7"><?php esc_html_e('Misc Settings','appointment-hour-booking'); ?></a>
     <?php if ($is_admin) { ?>
-    <a href="javascript:void(0);" class="nav-tab<?php if ($gotab == 'gdprarea') echo ' nav-tab-active'; ?>"  data-tab="8">🔒 <?php esc_html_e('GDPR & Privacy','appointment-hour-booking'); ?></a>
+    <a href="javascript:void(0);" class="nav-tab<?php if ($gotab == 'gdprarea') echo ' nav-tab-active'; ?>" data-tab="8"><span class="dashicons dashicons-lock" aria-hidden="true"></span><?php esc_html_e('GDPR & Privacy','appointment-hour-booking'); ?></a>
     <?php } ?>
 	<a href="javascript:void(0);" class="nav-tab<?php if ($gotab == 'css') echo ' nav-tab-active'; ?>"  data-tab="3"><?php esc_html_e('Edit Styles','appointment-hour-booking'); ?></a>
     <?php if ($is_admin) { ?>
@@ -167,8 +177,12 @@ jQuery(function(){
 
 <!-- TAB 1 -->
 <div class="ahb-tab<?php if ($gotab == '') echo ' tab-active'; ?>" data-tab="1">
-	<h2><?php esc_html_e('Automatic Email Reports','appointment-hour-booking'); ?></h2>
-	<p>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Automatic Email Reports','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
+	<p class="ahb-help-text" style="margin-top:0;">
     <?php 
     echo wp_kses( 
         __( 'Automatic email reports for <b>ALL forms</b>: Send submissions in CSV format via email.', 'appointment-hour-booking' ),
@@ -184,23 +198,32 @@ jQuery(function(){
      <input name="nonce" type="hidden" value="<?php echo esc_attr($nonce); ?>" />
      <table class="form-table">
         <tr valign="top">
-        <td scope="row" colspan="2"><strong><?php esc_html_e('Enable Reports?','appointment-hour-booking'); ?></strong>
-          <?php $option = get_option('cp_cpappb_rep_enable', 'no'); ?>
-          <select name="cp_cpappb_rep_enable">
-           <option value="no"<?php if ($option == 'no' || $option == '') echo ' selected'; ?>><?php esc_html_e('No','appointment-hour-booking'); ?></option>
-           <option value="yes"<?php if ($option == 'yes') echo ' selected'; ?>><?php esc_html_e('Yes','appointment-hour-booking'); ?></option>
-          </select>
-          &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
-          <strong><?php esc_html_e('Send report every','appointment-hour-booking'); ?>:</strong> <input type="text" name="cp_cpappb_rep_days" size="1" value="<?php echo esc_attr(get_option('cp_cpappb_rep_days', '1')); ?>" /> <?php esc_html_e('days','appointment-hour-booking'); ?>
-          &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
-          <strong><?php esc_html_e('Send after this hour (server time)','appointment-hour-booking'); ?>:</strong>
-          <select name="cp_cpappb_rep_hour">
-           <?php
-             $hour = get_option('cp_cpappb_rep_hour', '0');
-             for ($k=0;$k<24;$k++)
-                 echo '<option value="'.intval($k).'"'.($hour==$k?' selected':'').'>'.($k<10?'0':'').intval($k).'</option>';
-           ?>
-          </select>
+        <td scope="row" colspan="2">
+          <div class="ahb-inline-schedule-row">
+            <span class="ahb-inline-schedule-item">
+              <strong><?php esc_html_e('Enable Reports?','appointment-hour-booking'); ?></strong>
+              <?php $option = get_option('cp_cpappb_rep_enable', 'no'); ?>
+              <select name="cp_cpappb_rep_enable">
+               <option value="no"<?php if ($option == 'no' || $option == '') echo ' selected'; ?>><?php esc_html_e('No','appointment-hour-booking'); ?></option>
+               <option value="yes"<?php if ($option == 'yes') echo ' selected'; ?>><?php esc_html_e('Yes','appointment-hour-booking'); ?></option>
+              </select>
+            </span>
+            <span class="ahb-inline-schedule-item">
+              <strong><?php esc_html_e('Send report every','appointment-hour-booking'); ?>:</strong>
+              <input type="text" name="cp_cpappb_rep_days" size="2" value="<?php echo esc_attr(get_option('cp_cpappb_rep_days', '1')); ?>" />
+              <span><?php esc_html_e('days','appointment-hour-booking'); ?></span>
+            </span>
+            <span class="ahb-inline-schedule-item">
+              <strong><?php esc_html_e('Send after this hour (server time)','appointment-hour-booking'); ?>:</strong>
+              <select name="cp_cpappb_rep_hour">
+               <?php
+                 $hour = get_option('cp_cpappb_rep_hour', '0');
+                 for ($k=0;$k<24;$k++)
+                     echo '<option value="'.intval($k).'"'.($hour==$k?' selected':'').'>'.($k<10?'0':'').intval($k).'</option>';
+               ?>
+              </select>
+            </span>
+          </div>
         </td>
         </tr>
         <!-- NEW: Report Content Mode Setting -->
@@ -248,14 +271,19 @@ jQuery(function(){
      <input type="submit" value="<?php esc_html_e('Update Report Settings','appointment-hour-booking'); ?>" class="button button-primary" />
      </form>
      <div class="clear"></div>
-     <p><?php esc_html_e('Note: For setting up a report only for a specific form use the setting area available for that when editing each form settings','appointment-hour-booking'); ?>.</p>
-
+     <p class="ahb-help-text"><?php esc_html_e('Note: For setting up a report only for a specific form use the setting area available for that when editing each form settings','appointment-hour-booking'); ?>.</p>
+	</div>
+	</div>
 </div>
 
 <!-- TAB 2 -->
 <div class="ahb-tab<?php if ($gotab == 'fixarea') echo ' tab-active'; ?>" data-tab="2">
-	<h2><?php esc_html_e('Troubleshoot Area','appointment-hour-booking'); ?></h2>
-	<p><b><?php esc_html_e('Important!','appointment-hour-booking'); ?>:</b> <?php esc_html_e('Use this area only if you are experiencing conflicts with third party plugins, with the theme scripts or with the character encoding.','appointment-hour-booking'); ?></p>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Troubleshoot Area','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
+	<div class="ahb-callout is-warning"><p><strong><?php esc_html_e('Important!','appointment-hour-booking'); ?>:</strong> <?php esc_html_e('Use this area only if you are experiencing conflicts with third party plugins, with the theme scripts or with the character encoding.','appointment-hour-booking'); ?></p></div>
     <form  method="post" action="" name="cpformconf2">
         <input name="<?php echo esc_attr($cpid); ?>_post_edition" type="hidden" value="1" />
         <input name="nonce" type="hidden" value="<?php echo esc_attr($nonce); ?>" />
@@ -315,12 +343,18 @@ jQuery(function(){
 	    </table>
 	    <input type="submit" value="<?php esc_html_e('Update Changes','appointment-hour-booking'); ?>" class="button button-primary" />
     </form>
+	</div>
+	</div>
 </div>
 
 
 <!-- TAB 5 -->
 <div class="ahb-tab<?php if ($gotab == 'csvarea') echo ' tab-active'; ?>" data-tab="5">
-	<h2><?php esc_html_e('CSV Settings Area','appointment-hour-booking'); ?></h2>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('CSV Settings Area','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
     <form  method="post" action="" name="cpformconf5">
         <input name="<?php echo esc_attr($cpid); ?>_post_edition" type="hidden" value="1" />
         <input name="nonce" type="hidden" value="<?php echo esc_attr($nonce); ?>" />
@@ -359,12 +393,18 @@ jQuery(function(){
 	    </table>
 	    <input type="submit" value="<?php esc_html_e('Update Changes','appointment-hour-booking'); ?>" class="button button-primary" />
     </form>
+	</div>
+	</div>
 </div>
 
 <?php if ($is_admin) { ?>
 <!-- TAB 6 -->
 <div class="ahb-tab<?php if ($gotab == 'schedulecalarea') echo ' tab-active'; ?>" data-tab="6">
-	<h2><?php esc_html_e('Schedule Calendar Contents','appointment-hour-booking'); ?></h2>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Schedule Calendar Contents','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
     <p>In this area you can customize the data displayed in the "<strong>Schedule Calendar View</strong>" of the dashboard accessible through the "<strong>Schedule</strong>" button in the <a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>">calendars list</a>. For the commercial version of the plugin this also allows to customize the data displayed in the schedule calendar view you can publish in the public website.</p>
 	<p>For <strong>help and more configuration options</strong> check "<a href="https://apphourbooking.dwbooster.com/blog/2018/11/01/schedule-calendar-contents-customization/" target="_blank">Customizing the schedule calendar contents and colors</a>".
 	
@@ -462,13 +502,19 @@ jQuery(function(){
 	    </table>
 	    <input type="submit" value="<?php esc_html_e('Update Changes','appointment-hour-booking'); ?>" class="button button-primary" />
     </form>
+	</div>
+	</div>
 </div>
 <?php } ?>
 
 
-<!-- TAB 6 -->
+<!-- TAB 7: MISC SETTINGS -->
 <div class="ahb-tab<?php if ($gotab == 'miscsettings') echo ' tab-active'; ?>" data-tab="7">
-	<h2><?php esc_html_e('Misc Settings','appointment-hour-booking'); ?></h2>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Misc Settings','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
     <form  method="post" action="" name="cpformconf7">
         <input name="nonce" type="hidden" value="<?php echo esc_attr($nonce); ?>" />
         <input name="<?php echo esc_attr($cpid); ?>_post_edition" type="hidden" value="1" />
@@ -517,12 +563,18 @@ jQuery(function(){
 	    </table>
 	    <input type="submit" value="<?php esc_html_e('Update Changes','appointment-hour-booking'); ?>" class="button button-primary" />
     </form>
+	</div>
+	</div>
 </div>
 
 
 <!-- TAB 3 -->
 <div class="ahb-tab<?php if ($gotab == 'css') echo ' tab-active'; ?>" data-tab="3">
-	<h2><?php esc_html_e('Edit Styles','appointment-hour-booking'); ?></h2>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Edit Styles','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
 	<p><?php esc_html_e('Use this area to add custom CSS styles. These styles will be safe even after updating the plugin.','appointment-hour-booking'); ?></p>
     <p><?php esc_html_e('For commonly used CSS styles please check the following FAQ section:','appointment-hour-booking'); ?> <a href="https://apphourbooking.dwbooster.com/faq#design">https://apphourbooking.dwbooster.com/faq#design</a></p>
     <form method="post" action="" name="cpformconf3">
@@ -535,15 +587,15 @@ jQuery(function(){
 	     </div>
 	     <input type="submit" value="<?php esc_html_e('Save Styles','appointment-hour-booking'); ?>" class="button button-primary" />
     </form>
-
-   <br /><hr /><br />
-
-   <div class="ahb-statssection-container" style="background:#f6f6f6;">
-	<div class="ahb-statssection-header" style="background:white;
-	padding:10px 20px;-webkit-box-shadow: 0px 2px 2px 0px rgba(100, 100, 100, 0.1);-moz-box-shadow:    0px 2px 2px 0px rgba(100, 100, 100, 0.1);box-shadow:         0px 2px 2px 0px rgba(100, 100, 100, 0.1);">
-    <h3><?php esc_html_e('Sample Styles','appointment-hour-booking'); ?>:</h3>
 	</div>
-	<div class="ahb-statssection">
+	</div>
+
+   <div class="ahb-card">
+	<div class="ahb-card-header">
+		<h3><?php esc_html_e('Sample Styles','appointment-hour-booking'); ?></h3>
+	</div>
+	<div class="ahb-card-body">
+		<div class="ahb-csssample-grid">
 
         <div class="ahb-csssample">
          <div class="ahb-csssampleheader">
@@ -615,7 +667,8 @@ jQuery(function(){
          </div>
         </div>
 
-    </div>
+		</div>
+	</div>
    </div>
 
 </div>
@@ -623,7 +676,11 @@ jQuery(function(){
 <?php if ($is_admin) { ?>
 <!-- TAB 4 -->
 <div class="ahb-tab<?php if ($gotab == 'js') echo ' tab-active'; ?>" data-tab="4">
-	<h2><?php esc_html_e('Edit Scripts','appointment-hour-booking'); ?></h2>
+	<div class="ahb-card">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Edit Scripts','appointment-hour-booking'); ?></h2>
+	</div>
+	<div class="ahb-card-body">
 	<p><?php esc_html_e('Use this area to add custom scripts. These scripts will be safe even after updating the plugin.','appointment-hour-booking'); ?></p>
     <form method="post" action="" name="cpformconf4">
          <input name="<?php echo esc_attr($cpid); ?>_post_edition" type="hidden" value="1" />
@@ -635,6 +692,8 @@ jQuery(function(){
 	     </div>
 	     <input type="submit" value="<?php esc_html_e('Save Scripts','appointment-hour-booking'); ?>" class="button button-primary" />
      </form>
+	</div>
+	</div>
 </div>
 <?php } ?>
 
@@ -653,7 +712,7 @@ jQuery(function(){
     <div class="ahb-gdpr-card">
         <div class="ahb-gdpr-card-header">
             <div>
-                <h2>🔒 <?php esc_html_e('GDPR & Privacy Controls', 'appointment-hour-booking'); ?></h2>
+                <h2><span class="dashicons dashicons-lock" aria-hidden="true" style="font-size:18px;width:18px;height:18px;vertical-align:-3px;margin-right:4px;color:var(--ahb-primary);"></span><?php esc_html_e('GDPR & Privacy Controls', 'appointment-hour-booking'); ?></h2>
                 <p style="margin:4px 0 0;color:#646970;"><?php esc_html_e('Manage IP anonymization, automated data retention, WordPress personal data export/erasure, cookie-less CAPTCHA, and external AI privacy.', 'appointment-hour-booking'); ?></p>
             </div>
             <div class="ahb-gdpr-links">
@@ -789,3 +848,4 @@ jQuery(function(){
     </div>
 </div>
 <?php } ?>
+</div>

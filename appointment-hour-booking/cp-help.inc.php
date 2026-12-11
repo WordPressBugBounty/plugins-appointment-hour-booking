@@ -3,80 +3,106 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 if ( ! is_admin() ) { echo 'Direct access not allowed.'; exit; } 
 ?>
 
-<div class="wrap ahb-help-wrap">
-    <h1 class="wp-heading-inline"><?php esc_html_e('Knowledge base and support','appointment-hour-booking'); ?></h1>
-    <hr class="wp-header-end">
-
-    <div class="notice notice-info inline ahb-support-notice">
-        <p><?php esc_html_e("If the answer to your question doesn't appear in this section (try the search option below first), then contact our support service:",'appointment-hour-booking'); ?></p>
-        <p>
-            <a href="https://wordpress.org/support/plugin/appointment-hour-booking#new-post" target="_blank" class="button button-primary">
+<div class="wrap ahb-admin-wrap ahb-help-wrap">
+    <div class="ahb-header">
+        <div class="ahb-header-main">
+            <h1><?php esc_html_e('Knowledge base and support','appointment-hour-booking'); ?></h1>
+            <p class="ahb-header-subtitle"><?php esc_html_e('Search guides, frequently asked questions, and configuration screenshots.','appointment-hour-booking'); ?></p>
+        </div>
+        <div class="ahb-header-actions">
+            <a href="https://wordpress.org/support/plugin/appointment-hour-booking#new-post" target="_blank" rel="noopener noreferrer" class="button button-primary">
                 <?php esc_html_e('Contact Support Service','appointment-hour-booking'); ?>
             </a>
-        </p>
+            <a href="<?php echo esc_url(admin_url('admin.php?page='.$this->menu_parameter)); ?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+        </div>
     </div>
 
-    <div class="postbox" style="padding: 20px; margin-top: 20px; max-width: 800px;">
-        <label for="ahb-search-input" style="font-size: 14px; font-weight: 600; display: block; margin-bottom: 10px;">
-            <?php esc_html_e('Search Documentation', 'appointment-hour-booking'); ?>
-        </label>
-        <input type="search" id="ahb-search-input" class="regular-text" style="width: 100%; max-width: 400px;" onkeyup="filterHelp()" placeholder="<?php esc_attr_e('Type search keyword...', 'appointment-hour-booking'); ?>">
-        <p class="description" style="margin-top: 5px;"><em>Use single keywords for the search, example: Calendar, Google, time, email, price...</em></p>
+    <div class="ahb-callout">
+        <p><?php esc_html_e("If the answer to your question doesn't appear in this section (try the search option below first), then contact our support service.",'appointment-hour-booking'); ?></p>
     </div>
 
-    <style>
-        .ahb-help-wrap .highlight { background-color: #fffdc9; color: #000; font-weight: bold; border-radius: 3px; padding: 0 2px; }
-        .ahb-help-wrap h2 { margin-top: 1.5em; padding-bottom: 10px; border-bottom: 1px solid #ccd0d4; }
-        .ahb-help-section { background: #fff; padding: 20px; border: 1px solid #ccd0d4; box-shadow: 0 1px 1px rgba(0,0,0,.04); margin-bottom: 20px; border-radius: 4px; }
-        .ahb-help-list { margin: 0; padding: 0; list-style-type: none; column-count: 1; column-gap: 30px; }
-        @media (min-width: 768px) { .ahb-help-list { column-count: 2; } }
-        @media (min-width: 1200px) { .ahb-help-list { column-count: 3; } }
-        .ahb-help-list li { margin-bottom: 12px; break-inside: avoid; display: flex; align-items: baseline; }
-        .ahb-help-list li .item-number { font-weight: 600; margin-right: 8px; color: #646970; min-width: 25px; text-align: right; }
-        .ahb-help-list a { text-decoration: none; color: #2271b1; line-height: 1.4; }
-        .ahb-help-list a:hover { color: #135e96; text-decoration: underline; }
-        .ahb-footer-actions { margin-top: 30px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding-top: 20px; border-top: 1px solid #ccd0d4; }
-    </style>
+    <div class="ahb-card ahb-help-search-card">
+        <div class="ahb-help-search-row">
+            <div style="flex:1 1 320px;">
+                <label for="ahb-search-input" style="font-size: 14px; display: block; margin-bottom: 8px;">
+                    <?php esc_html_e('Search Documentation', 'appointment-hour-booking'); ?>
+                </label>
+                <input type="search" id="ahb-search-input" oninput="filterHelp()" placeholder="<?php esc_attr_e('Type search keyword...', 'appointment-hour-booking'); ?>" />
+                <p class="ahb-help-text" style="margin: 6px 0 0 0;"><?php esc_html_e('Use single keywords for the search, example: Calendar, Google, time, email, price...', 'appointment-hour-booking'); ?></p>
+            </div>
+            <div>
+                <div class="ahb-filter-pills" id="ahb_help_cat_pills" style="margin-bottom:6px;">
+                    <button type="button" class="ahb-filter-pill is-active" data-cat="all" onclick="setHelpCategory('all', this);"><?php esc_html_e('All','appointment-hour-booking'); ?></button>
+                    <button type="button" class="ahb-filter-pill" data-cat="cases" onclick="setHelpCategory('cases', this);"><?php esc_html_e('Cases of Use','appointment-hour-booking'); ?></button>
+                    <button type="button" class="ahb-filter-pill" data-cat="faq" onclick="setHelpCategory('faq', this);"><?php esc_html_e('FAQ','appointment-hour-booking'); ?></button>
+                    <button type="button" class="ahb-filter-pill" data-cat="screenshots" onclick="setHelpCategory('screenshots', this);"><?php esc_html_e('Screenshots','appointment-hour-booking'); ?></button>
+                </div>
+                <div id="ahb_help_count" class="ahb-help-count" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+    <div id="ahb_help_empty" class="ahb-empty-state ahb-hidden"><?php esc_html_e('No documentation articles match your search. Try a shorter keyword or contact support.', 'appointment-hour-booking'); ?></div>
 
     <script>
+        var ahbHelpCategory = 'all';
         function escapeRegExp(string) {
             return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        }    
+        }
+        function setHelpCategory(cat, btn) {
+            ahbHelpCategory = cat;
+            document.querySelectorAll('#ahb_help_cat_pills .ahb-filter-pill').forEach(function(p){ p.classList.remove('is-active'); });
+            if (btn) btn.classList.add('is-active');
+            filterHelp();
+        }
         function filterHelp() {
-            const input = document.getElementById("ahb-search-input");
-            const filter = input.value.trim().toUpperCase();
-            const rawFilter = input.value.trim();
-            const lists = document.querySelectorAll('.ahb-help-list');
-            
-            const safeFilter = escapeRegExp(rawFilter);
+            var input = document.getElementById("ahb-search-input");
+            var rawFilter = input ? input.value.trim() : '';
+            var filter = rawFilter.toUpperCase();
+            var safeFilter = escapeRegExp(rawFilter);
+            var groups = document.querySelectorAll('.ahb-help-group');
+            var totalAll = 0;
+            var totalShown = 0;
 
-            lists.forEach(list => {
-                const items = list.querySelectorAll('li');
-                items.forEach(item => {
-                    const link = item.querySelector('a');
-                    const text = link.textContent || link.innerText;
+            groups.forEach(function(group) {
+                var cat = group.getAttribute('data-cat');
+                var catMatches = (ahbHelpCategory === 'all' || ahbHelpCategory === cat);
+                var items = group.querySelectorAll('.ahb-help-list li');
+                var shownInGroup = 0;
 
-                    // Reset HTML safely to remove previous highlights
-                    link.innerHTML = text;
+                items.forEach(function(item) {
+                    totalAll++;
+                    var link = item.querySelector('a');
+                    var text = link.textContent || link.innerText;
+                    link.textContent = text;
 
-                    if (text.toUpperCase().indexOf(filter) > -1) {
-                        item.style.display = ""; // Show
+                    if (catMatches && text.toUpperCase().indexOf(filter) > -1) {
+                        item.style.display = "";
+                        shownInGroup++;
+                        totalShown++;
                         if (filter !== '') {
-                            // Highlight matching text cleanly using Regex
-                            const regex = new RegExp(`(${safeFilter})`, "gi");
+                            var regex = new RegExp('(' + safeFilter + ')', 'gi');
                             link.innerHTML = text.replace(regex, "<span class='highlight'>$1</span>");
                         }
                     } else {
-                        item.style.display = "none"; // Hide
+                        item.style.display = "none";
                     }
                 });
+                group.style.display = (catMatches && shownInGroup > 0) ? "" : "none";
             });
+
+            var countEl = document.getElementById('ahb_help_count');
+            if (countEl) {
+                countEl.textContent = '<?php echo esc_js(__('Showing','appointment-hour-booking')); ?> ' + totalShown + ' / ' + totalAll;
+            }
+            var emptyEl = document.getElementById('ahb_help_empty');
+            if (emptyEl) emptyEl.classList.toggle('ahb-hidden', totalShown > 0);
         }
+        document.addEventListener('DOMContentLoaded', filterHelp);
     </script>
       
     <div id="searchContent">
-        
-        <h2>Cases of use & documentation</h2>
+        <div class="ahb-help-group" data-cat="cases">
+        <h2 class="ahb-section-heading">Cases of use &amp; documentation</h2>
         <div class="ahb-help-section">
             <ul class="ahb-help-list">
                 <li><span class="item-number">1 -</span> <a href="https://apphourbooking.dwbooster.com/blog/2018/01/05/custom-statuses" target="_blank">Adding custom statuses for the bookings</a></li>
@@ -118,8 +144,10 @@ if ( ! is_admin() ) { echo 'Direct access not allowed.'; exit; }
                 <li><span class="item-number">37 -</span> <a href="https://apphourbooking.dwbooster.com/blog/2021/05/12/minimum-available-time" target="_blank">Minimun available date: min time required before a booking</a></li>
             </ul>
         </div>
+        </div>
 
-        <h2>FAQ</h2>
+        <div class="ahb-help-group" data-cat="faq">
+        <h2 class="ahb-section-heading">FAQ</h2>
         <div class="ahb-help-section">
             <ul class="ahb-help-list">
                 <li><span class="item-number">1 -</span> <a data-toggle="collapse" target="_blank" href="https://apphourbooking.dwbooster.com/faq/#q94" class="collapsed" aria-expanded="false">General installation and upgrade instructions.</a></li>
@@ -184,8 +212,10 @@ if ( ! is_admin() ) { echo 'Direct access not allowed.'; exit; }
                 <li><span class="item-number">60 -</span> <a data-toggle="collapse" target="_blank" href="https://apphourbooking.dwbooster.com/faq/#q310" class="collapsed" aria-expanded="false">Can I add a "reset" button for the form fields and selected times?</a></li>
             </ul>
         </div>
-        
-        <h2>Screenshots</h2>
+        </div>
+
+        <div class="ahb-help-group" data-cat="screenshots">
+        <h2 class="ahb-section-heading">Screenshots</h2>
         <div class="ahb-help-section">
             <ul class="ahb-help-list">
     <li><span class="item-number">1 -</span> <a href="https://apphourbooking.dwbooster.com/customdownloads/./../images/articles/admin-only-field.png" target="_blank">admin only field</a></li>
@@ -326,6 +356,7 @@ if ( ! is_admin() ) { echo 'Direct access not allowed.'; exit; }
     <li><span class="item-number">136 -</span> <a href="https://apphourbooking.dwbooster.com/customdownloads/zoom-oauth-setup-II.png" target="_blank">zoom oauth setup II</a></li>
     <li><span class="item-number">137 -</span> <a href="https://apphourbooking.dwbooster.com/customdownloads/zoom-oauth-setup.png" target="_blank">zoom oauth setup</a></li>
 </ul>
+        </div>
         </div>
     </div>
 

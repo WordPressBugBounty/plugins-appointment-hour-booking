@@ -78,28 +78,28 @@ $(window).on('load',function() {
             event.preventDefault()
             var urlRedirect = document.querySelector('[data-slug="<?php echo esc_js($cpapphb_plugslug); ?>"] .deactivate a').getAttribute('href');
 
-            $('<div title="QUICK FEEDBACK"><div style="padding:10px;">'+
-               '<style type="text/css">.abcreasonblock { margin-top:8px; }</style>'+
-      		   '<h3><strong>If you have a moment, please let us know why you are deactivating:</strong></h3>'+
+            $('<div title="Quick Feedback"><div class="cpapphb-fb-body">'+
+               '<style>.cpapphb-fb-body{padding:12px 6px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d2327;}.cpapphb-fb-body h3{margin:0 0 12px;font-size:14.5px;font-weight:600;}.abcreasonblock{margin-bottom:8px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;}.abcreasonblock label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;}.abcreasonblock input[type="text"]{width:100%;margin-top:8px;padding:6px 10px;border:1px solid #8c8f94;border-radius:5px;box-sizing:border-box;}.cpapphb-fb-support{margin-top:8px;padding:10px 12px;border-radius:6px;background:#f0f6fc;border:1px solid #c5d9ed;border-left:4px solid #2271b1;font-size:12.5px;line-height:1.5;}</style>'+
+               '<h3>If you have a moment, please let us know why you are deactivating:</h3>'+
                '<form id="cpfeedbackform">'+
 
-               '<div class="abcreasonblock"><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="no-work"> The plugin didn\'t work<br />'+
-                '<div id="abcm_nowork" style="margin-left:25px;display:none;padding:10px;border:1px dotted gray;color:#660000"><strong>We can help!</strong> We offer <strong>free support</strong> for this plugin. Feel free to open a support ticket at <a href="<?php echo esc_attr($cpapphb_supportlink_full); ?>"><strong><?php echo esc_attr($cpapphb_supportlink); ?></strong></a> and we will be happy to help.</div></div>'+
+               '<div class="abcreasonblock"><label><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="no-work"> The plugin didn\'t work</label>'+
+                '<div id="abcm_nowork" class="cpapphb-fb-support" style="display:none;"><strong>We can help!</strong> We offer <strong>free support</strong> for this plugin. Feel free to open a support ticket at <a href="<?php echo esc_attr($cpapphb_supportlink_full); ?>" target="_blank"><strong><?php echo esc_attr($cpapphb_supportlink); ?></strong></a> and we will be happy to help.</div></div>'+
 
-               '<div class="abcreasonblock"><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="-"> I don\'t like to share my information with you<br /></div>'+
+               '<div class="abcreasonblock"><label><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="-"> I don\'t like to share my information with you</label></div>'+
 
-               '<div class="abcreasonblock"><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="temporary-deactivation"> It\'s a temporary deactivation. I\'m just debugging an issue.<br /></div>'+
+               '<div class="abcreasonblock"><label><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="temporary-deactivation"> It\'s a temporary deactivation. I\'m just debugging an issue.</label></div>'+
 
-               '<div class="abcreasonblock"><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="better-plugin"> I found a better plugin<br />'+
-               '<div id="abcm_otherplugin" style="margin-left:25px;display:none;"><input type="text" name="abcm_otherpinfo" placeholder="What\'s the plugin name?" style="width:100%"></div></div>'+
+               '<div class="abcreasonblock"><label><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="better-plugin"> I found a better plugin</label>'+
+               '<div id="abcm_otherplugin" style="display:none;"><input type="text" name="abcm_otherpinfo" placeholder="What\'s the plugin name?" /></div></div>'+
 
-               '<div class="abcreasonblock"><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="other"> Other<br />'+
-               '<div id="abcm_other" style="margin-left:25px;display:none;font-weight:bold;">Kindly tell us the reason so we can improve.<br /><input type="text" name="abcm_otherinfo" style="width:100%"></div></div>'+
+               '<div class="abcreasonblock"><label><input type="radio" name="abcm_reason" onclick="cpapphb_update_reason(this);" value="other"> Other</label>'+
+               '<div id="abcm_other" style="display:none;margin-top:6px;font-size:12.5px;color:#50575e;">Kindly tell us the reason so we can improve.<input type="text" name="abcm_otherinfo" /></div></div>'+
 
-               '<div id="abcnofeedback" style="display:none;margin-top:30px;text-align:right"><input type="checkbox" name="cpabcanonymous" value="yes"> Anonymous feedback</div>'+
+               '<div id="abcnofeedback" style="display:none;margin-top:14px;text-align:right;font-size:12.5px;color:#50575e;"><label style="cursor:pointer;"><input type="checkbox" name="cpabcanonymous" value="yes"> Anonymous feedback</label></div>'+
 
                '</form>'+
-      		   '</div></div>'
+               '</div></div>'
       		  ).dialog({
                   width:'600',
       			dialogClass: 'wp-dialog',

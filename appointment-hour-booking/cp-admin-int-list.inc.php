@@ -92,13 +92,23 @@ else if (isset($_GET['d']) && $_GET['d'] != '' && $current_user_access)
 if (isset($_GET["confirm"]))
     $message = 'Settings updated';
 
-if ($message) echo "<div id='setting-error-settings_updated' class='updated'><h2>".esc_html($message)."</h2></div>";
-
 $nonce = wp_create_nonce( 'cpappb_actions_list' );
 
 ?>
-<div class="wrap">
-<h1><?php echo esc_html($this->plugin_name); ?></h1>
+<div class="wrap ahb-admin-wrap">
+<div class="ahb-header">
+	<div class="ahb-header-main">
+		<h1><?php echo esc_html($this->plugin_name); ?></h1>
+		<p class="ahb-header-subtitle"><?php esc_html_e('Manage your booking calendars, schedules, orders, and shortcodes.','appointment-hour-booking'); ?></p>
+	</div>
+	<div class="ahb-header-actions">
+		<a href="<?php echo esc_url(admin_url('admin.php?page='.$this->menu_parameter.'_settings')); ?>" class="button"><?php esc_html_e('General Settings','appointment-hour-booking'); ?></a>
+		<a href="<?php echo esc_url(admin_url('admin.php?page='.$this->menu_parameter.'_support')); ?>" class="button"><?php esc_html_e('Help','appointment-hour-booking'); ?></a>
+	</div>
+</div>
+<hr class="wp-header-end">
+
+<?php if ($message) echo "<div id='setting-error-settings_updated' class='updated'><h2>".esc_html($message)."</h2></div>"; ?>
 
 <script type="text/javascript">
 
@@ -111,8 +121,79 @@ $nonce = wp_create_nonce( 'cpappb_actions_list' );
 
  function cp_updateItem(id)
  {
-    var calname = document.getElementById("calname_"+id).value;
-    document.location = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>&anonce=<?php echo esc_js($nonce); ?>&u='+id+'&r='+Math.random()+'&name='+encodeURIComponent(calname);
+    var inp   = document.getElementById("calname_" + id);
+    var disp  = document.getElementById("caldisp_" + id);
+    var edit  = document.getElementById("caledit_" + id);
+    var errEl = document.getElementById("calerr_" + id);
+    if (!inp) return;
+
+    var calname = (inp.value || '').trim();
+    if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+
+    if (calname === '') {
+        if (errEl) {
+            errEl.textContent = '<?php echo esc_js(__('Name cannot be empty.','appointment-hour-booking')); ?>';
+            errEl.style.display = 'block';
+        }
+        inp.focus();
+        return;
+    }
+
+    if (calname === (inp.defaultValue || '').trim()) {
+        ahbCancelRename(id);
+        return;
+    }
+
+    var saveBtn   = edit ? edit.querySelector('.ahb-rename-save') : null;
+    var cancelBtn = edit ? edit.querySelector('.ahb-rename-cancel') : null;
+    var origSave  = saveBtn ? saveBtn.textContent : '';
+
+    inp.disabled = true;
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '<?php echo esc_js(__('Saving...','appointment-hour-booking')); ?>'; }
+    if (cancelBtn) { cancelBtn.disabled = true; }
+
+    jQuery.post(ajaxurl, {
+        action: 'cpappb_rename_form',
+        nonce: '<?php echo esc_js($nonce); ?>',
+        form_id: id,
+        form_name: calname
+    }, function(response) {
+        inp.disabled = false;
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origSave; }
+        if (cancelBtn) { cancelBtn.disabled = false; }
+
+        if (response && response.success && response.data) {
+            var updatedName = response.data.form_name;
+            inp.value = updatedName;
+            inp.defaultValue = updatedName;
+            if (disp) {
+                var linkEl = disp.querySelector('.ahb-cal-name-link');
+                if (linkEl) linkEl.textContent = updatedName;
+                if (edit) edit.classList.remove('is-editing');
+                disp.classList.remove('is-hidden');
+
+                var oldBadge = disp.querySelector('.ahb-inline-saved-check');
+                if (oldBadge) oldBadge.remove();
+                var chk = document.createElement('span');
+                chk.className = 'ahb-inline-saved-check';
+                chk.textContent = '\u2713 <?php echo esc_js(__('Saved','appointment-hour-booking')); ?>';
+                disp.appendChild(chk);
+                setTimeout(function() { if (chk.parentNode) chk.parentNode.removeChild(chk); }, 2000);
+            }
+        } else {
+            var msg = (response && response.data) ? response.data : '<?php echo esc_js(__('Could not rename calendar.','appointment-hour-booking')); ?>';
+            if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            inp.focus();
+        }
+    }).fail(function() {
+        inp.disabled = false;
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origSave; }
+        if (cancelBtn) { cancelBtn.disabled = false; }
+        if (errEl) {
+            errEl.textContent = '<?php echo esc_js(__('Network error while renaming.','appointment-hour-booking')); ?>';
+            errEl.style.display = 'block';
+        }
+    });
  }
 
  function cp_cloneItem(id)
@@ -157,93 +238,256 @@ $nonce = wp_create_nonce( 'cpappb_actions_list' );
 
  function cp_deleteItem(id)
  {
-    if (confirm('Are you sure that you want to delete this item?'))
+    if (confirm('<?php echo esc_js(__('Are you sure that you want to delete this item?','appointment-hour-booking')); ?>'))
     {
         document.location = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>&anonce=<?php echo esc_js($nonce); ?>&d='+id+'&r='+Math.random();
     }
  }
 
+ function ahbStartRename(id)
+ {
+    ahbCloseAllDropdowns();
+    var disp = document.getElementById('caldisp_' + id);
+    var edit = document.getElementById('caledit_' + id);
+    var inp  = document.getElementById('calname_' + id);
+    if (disp) disp.classList.add('is-hidden');
+    if (edit) edit.classList.add('is-editing');
+    if (inp) { inp.focus(); inp.select(); }
+ }
+
+ function ahbCancelRename(id)
+ {
+    var disp  = document.getElementById('caldisp_' + id);
+    var edit  = document.getElementById('caledit_' + id);
+    var inp   = document.getElementById('calname_' + id);
+    var errEl = document.getElementById('calerr_' + id);
+    if (inp && inp.defaultValue !== undefined) inp.value = inp.defaultValue;
+    if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+    if (edit) edit.classList.remove('is-editing');
+    if (disp) disp.classList.remove('is-hidden');
+ }
+
+ function ahbRenameKeydown(event, id)
+ {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        cp_updateItem(id);
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        ahbCancelRename(id);
+    }
+ }
+
+ function ahbCloseAllDropdowns(exceptId)
+ {
+    var drops = document.querySelectorAll('.ahb-dropdown.is-open');
+    for (var i = 0; i < drops.length; i++) {
+        if (!exceptId || drops[i].id !== exceptId) {
+            drops[i].classList.remove('is-open');
+            var btn = drops[i].querySelector('.ahb-dropdown-toggle');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    }
+ }
+
+ function ahbToggleDropdown(event, id)
+ {
+    event.stopPropagation();
+    var wrap = document.getElementById('ahb_drop_' + id);
+    if (!wrap) return;
+    var willOpen = !wrap.classList.contains('is-open');
+    ahbCloseAllDropdowns('ahb_drop_' + id);
+    wrap.classList.toggle('is-open', willOpen);
+    var btn = wrap.querySelector('.ahb-dropdown-toggle');
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+ }
+
+ function ahbCopyListShortcode(btn)
+ {
+    var text = btn.getAttribute('data-shortcode') || '';
+    if (!text) return;
+    var labelEl = btn.querySelector('.ahb-sc-text');
+    var origText = labelEl ? labelEl.textContent : text;
+
+    function showCopied() {
+        btn.classList.add('is-copied');
+        if (labelEl) labelEl.textContent = '<?php echo esc_js(__('Copied!','appointment-hour-booking')); ?>';
+        setTimeout(function() {
+            btn.classList.remove('is-copied');
+            if (labelEl) labelEl.textContent = origText;
+        }, 1600);
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(showCopied).catch(fallback);
+    } else {
+        fallback();
+    }
+
+    function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showCopied(); } catch (e) {}
+        document.body.removeChild(ta);
+    }
+ }
+
+ document.addEventListener('click', function() { ahbCloseAllDropdowns(); });
+ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') ahbCloseAllDropdowns(); });
+
 </script>
 
 <?php if ($current_user_access) { ?>
- <div class="ahb-section-container">
-	<div class="ahb-section">
-		<label><?php esc_html_e('New Calendar','appointment-hour-booking'); ?></label>&nbsp;&nbsp;&nbsp;
-		<input type="text" name="cp_itemname" id="cp_itemname" placeholder=" - Calendar Name - " class="ahb-new-calendar" />
-		<input type="button" class="button-primary" value="Add New" onclick="cp_addItem();" />
-	</div>
+<div class="ahb-section-container">
+	<form class="ahb-section ahb-new-calendar-bar" onsubmit="return cp_addItem();">
+		<label for="cp_itemname"><?php esc_html_e('New Calendar','appointment-hour-booking'); ?></label>
+		<input type="text" name="cp_itemname" id="cp_itemname" placeholder="<?php esc_attr_e('Enter calendar name...','appointment-hour-booking'); ?>" class="ahb-new-calendar" />
+		<input type="submit" class="button button-primary" value="<?php esc_attr_e('Add New','appointment-hour-booking'); ?>" />
+	</form>
 </div>
 <?php } ?>
 
-<h2><?php esc_html_e('Calendars List','appointment-hour-booking'); ?></h2>
+<div class="ahb-card ahb-card--overflow-visible">
+	<div class="ahb-card-header">
+		<h2><?php esc_html_e('Calendars List','appointment-hour-booking'); ?></h2>
+	</div>
 
-<div class="ahb-section-container">
-	<div class="ahb-section">
-
-  <table cellspacing="10" cellpadding="6" class="ahb-calendars-list">
-   <tr>
-    <th align="left"><?php esc_html_e('ID','appointment-hour-booking'); ?></th><th align="left"><?php esc_html_e('Form Name','appointment-hour-booking'); ?></th><th align="left">&nbsp; &nbsp; <?php esc_html_e('Options','appointment-hour-booking'); ?></th><th align="left"><?php esc_html_e('Shortcode for Pages and Posts','appointment-hour-booking'); ?></th>
-   </tr>
+	<table class="ahb-calendars-list">
+	<thead>
+	<tr>
+		<th><?php esc_html_e('ID','appointment-hour-booking'); ?></th>
+		<th><?php esc_html_e('Form Name','appointment-hour-booking'); ?></th>
+		<th><?php esc_html_e('Actions','appointment-hour-booking'); ?></th>
+		<th><?php esc_html_e('Shortcode','appointment-hour-booking'); ?></th>
+	</tr>
+	</thead>
+	<tbody>
 <?php
 
   $current_user = wp_get_current_user();
-  $myrows = $wpdb->get_results( "SELECT * FROM ".$wpdb->prefix."cpappbk_forms" ); 
+  $myrows = $wpdb->get_results( "SELECT * FROM ".$wpdb->prefix."cpappbk_forms" );
+  $booking_counts = array();
+  $count_rows = $wpdb->get_results(
+      $wpdb->prepare(
+          "SELECT formid, COUNT(id) AS cnt FROM {$wpdb->prefix}cpappbk_messages WHERE notifyto <> %s GROUP BY formid",
+          $this->blocked_by_admin_indicator
+      )
+  );
+  if ( is_array( $count_rows ) ) {
+      foreach ( $count_rows as $cr ) {
+          $booking_counts[ intval( $cr->formid ) ] = intval( $cr->cnt );
+      }
+  }
+
   foreach ($myrows as $item)
   {
    $options = !empty($item->cp_user_access) ? unserialize($item->cp_user_access) : array();
-   
-   if (!is_array($options)) 
+   if (!is_array($options))
        $options = array();
 
    if ($current_user_access || @in_array($current_user->ID, $options))
    {
+       $cal_id = intval($item->id);
+       $can_edit_settings = ($current_user_access || @$item->cp_user_access_settings == 'true');
+       $cal_bookings = isset($booking_counts[$cal_id]) ? $booking_counts[$cal_id] : 0;
+       $sc_text = '[' . $this->shorttag . ' id="' . $cal_id . '"]';
 ?>
-   <tr>
-    <td nowrap class="firstcol"><?php echo intval($item->id); ?></td>
-    <td nowrap><input type="text" name="calname_<?php echo intval($item->id); ?>" id="calname_<?php echo intval($item->id); ?>" value="<?php echo esc_attr($item->form_name); ?>" /></td>
-
-    <td>
+	<tr>
+		<td class="firstcol"><?php echo $cal_id; ?></td>
+		<td>
+			<div class="ahb-cal-name-display" id="caldisp_<?php echo $cal_id; ?>">
+				<?php if ($can_edit_settings) { ?>
+					<a href="javascript:void(0);" class="ahb-cal-name-link" onclick="cp_manageSettings(<?php echo $cal_id; ?>);"><?php echo esc_html($item->form_name); ?></a>
+				<?php } else { ?>
+					<span class="ahb-cal-name-link"><?php echo esc_html($item->form_name); ?></span>
+				<?php } ?>
+				<?php if ($current_user_access) { ?>
+					<button type="button" class="ahb-inline-edit-trigger" onclick="ahbStartRename(<?php echo $cal_id; ?>);" title="<?php esc_attr_e('Rename calendar','appointment-hour-booking'); ?>" aria-label="<?php esc_attr_e('Rename calendar','appointment-hour-booking'); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span></button>
+				<?php } ?>
+			</div>
+			<?php if ($current_user_access) { ?>
+			<div class="ahb-cal-name-edit" id="caledit_<?php echo $cal_id; ?>">
+				<div class="ahb-cal-name-edit-row">
+					<input type="text" class="ahb-cal-name-input" name="calname_<?php echo $cal_id; ?>" id="calname_<?php echo $cal_id; ?>" value="<?php echo esc_attr($item->form_name); ?>" onkeydown="ahbRenameKeydown(event, <?php echo $cal_id; ?>);" />
+					<button type="button" class="button button-primary ahb-rename-save" name="calupdate_<?php echo $cal_id; ?>" onclick="cp_updateItem(<?php echo $cal_id; ?>);"><?php esc_html_e('Save','appointment-hour-booking'); ?></button>
+					<button type="button" class="button ahb-rename-cancel" onclick="ahbCancelRename(<?php echo $cal_id; ?>);"><?php esc_html_e('Cancel','appointment-hour-booking'); ?></button>
+				</div>
+				<div class="ahb-inline-error" id="calerr_<?php echo $cal_id; ?>" role="alert"></div>
+			</div>
+			<?php } ?>
+		</td>
+		<td>
+			<div class="ahb-cal-actions">
+<?php if ($can_edit_settings) { ?>
+				<button class="button button-primary" type="button" name="calmanage_<?php echo $cal_id; ?>" onclick="cp_manageSettings(<?php echo $cal_id; ?>);"><?php esc_html_e('Edit','appointment-hour-booking'); ?></button>
+<?php } ?>
+				<button class="button button-primary2" type="button" name="calmessages_<?php echo $cal_id; ?>" onclick="cp_viewMessages(<?php echo $cal_id; ?>);">
+					<span><?php esc_html_e('Booking Orders','appointment-hour-booking'); ?></span>
+					<span class="ahb-count-badge"><?php echo intval($cal_bookings); ?></span>
+				</button>
+				<button class="button button-primary2" type="button" name="calschedule_<?php echo $cal_id; ?>" onclick="cp_viewSchedule(<?php echo $cal_id; ?>);"><?php esc_html_e('Schedule','appointment-hour-booking'); ?></button>
 <?php if ($current_user_access) { ?>
-                             <input style="margin-bottom:5px;" class="button" type="button" name="calupdate_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Rename','appointment-hour-booking'); ?>" onclick="cp_updateItem(<?php echo intval($item->id); ?>);" />
+				<button class="button" type="button" name="calpublish_<?php echo $cal_id; ?>" onclick="cp_publish(<?php echo $cal_id; ?>);"><?php esc_html_e('Publish','appointment-hour-booking'); ?></button>
 <?php } ?>
-<?php if ($current_user_access || @$item->cp_user_access_settings == 'true') { ?>
-                             <input style="margin-bottom:5px;" class="button-primary button" type="button" name="calmanage_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Edit','appointment-hour-booking'); ?>" onclick="cp_manageSettings(<?php echo intval($item->id); ?>);" />
-<?php } ?>
+				<div class="ahb-dropdown" id="ahb_drop_<?php echo $cal_id; ?>">
+					<button type="button" class="button ahb-dropdown-toggle" aria-expanded="false" onclick="ahbToggleDropdown(event, <?php echo $cal_id; ?>);">
+						<span><?php esc_html_e('More','appointment-hour-booking'); ?></span>
+						<svg class="ahb-chevron-icon" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2.5 4.25 6 7.75 9.5 4.25"/></svg>
+					</button>
+					<div class="ahb-dropdown-menu" role="menu">
+						<button type="button" class="ahb-dropdown-item" name="caladdbk_<?php echo $cal_id; ?>" onclick="cp_addbk(<?php echo $cal_id; ?>);">
+							<span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span>
+							<span><?php esc_html_e('Add Booking','appointment-hour-booking'); ?></span>
+						</button>
+						<button type="button" class="ahb-dropdown-item" name="calblocktimes_<?php echo $cal_id; ?>" onclick="cp_blocktimes(<?php echo $cal_id; ?>);">
+							<span class="dashicons dashicons-clock" aria-hidden="true"></span>
+							<span><?php esc_html_e('Block Times','appointment-hour-booking'); ?></span>
+						</button>
+						<button type="button" class="ahb-dropdown-item" name="calreport_<?php echo $cal_id; ?>" onclick="cp_viewReport(<?php echo $cal_id; ?>);">
+							<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
+							<span><?php esc_html_e('Stats','appointment-hour-booking'); ?></span>
+						</button>
 <?php if ($current_user_access) { ?>
-                             <input style="margin-bottom:5px;" class="button-primary button" type="button" name="calpublish_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Publish','appointment-hour-booking'); ?>" onclick="cp_publish(<?php echo intval($item->id); ?>);" />
+						<div class="ahb-dropdown-divider"></div>
+						<button type="button" class="ahb-dropdown-item" onclick="ahbStartRename(<?php echo $cal_id; ?>);">
+							<span class="dashicons dashicons-edit" aria-hidden="true"></span>
+							<span><?php esc_html_e('Rename','appointment-hour-booking'); ?></span>
+						</button>
+						<button type="button" class="ahb-dropdown-item" name="calclone_<?php echo $cal_id; ?>" onclick="cp_cloneItem(<?php echo $cal_id; ?>);">
+							<span class="dashicons dashicons-admin-page" aria-hidden="true"></span>
+							<span><?php esc_html_e('Clone','appointment-hour-booking'); ?></span>
+						</button>
+						<div class="ahb-dropdown-divider"></div>
+						<button type="button" class="ahb-dropdown-item is-danger" name="caldelete_<?php echo $cal_id; ?>" onclick="cp_deleteItem(<?php echo $cal_id; ?>);">
+							<span class="dashicons dashicons-trash" aria-hidden="true"></span>
+							<span><?php esc_html_e('Delete','appointment-hour-booking'); ?></span>
+						</button>
 <?php } ?>
-                             <input style="margin-bottom:5px;" class="button-primary2 button" type="button" name="calmessages_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Booking Orders','appointment-hour-booking'); ?>" onclick="cp_viewMessages(<?php echo intval($item->id); ?>);" />
-                             <input style="margin-bottom:5px;" class="button-primary2 button" type="button" name="calschedule_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Schedule','appointment-hour-booking'); ?>" onclick="cp_viewSchedule(<?php echo intval($item->id); ?>);" />
-                             <input style="margin-bottom:5px;" class="button-primary3 button" type="button" name="caladdbk_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Add Booking','appointment-hour-booking'); ?>" onclick="cp_addbk(<?php echo intval($item->id); ?>);" />
-                             <input style="margin-bottom:5px;" class="button-primary3 button" type="button" name="calblocktimes_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Block Times','appointment-hour-booking'); ?>" onclick="cp_blocktimes(<?php echo intval($item->id); ?>);" />
-                             <input style="margin-bottom:5px;" class="button" type="button" name="calreport_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Stats','appointment-hour-booking'); ?>" onclick="cp_viewReport(<?php echo intval($item->id); ?>);" />
-<?php if ($current_user_access) { ?>
-                             <input style="margin-bottom:5px;" class="button" type="button" name="calclone_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Clone','appointment-hour-booking'); ?>" onclick="cp_cloneItem(<?php echo intval($item->id); ?>);" />
-                             <input style="margin-bottom:5px;" class="button" type="button" name="caldelete_<?php echo intval($item->id); ?>" value="<?php esc_html_e('Delete','appointment-hour-booking'); ?>" onclick="cp_deleteItem(<?php echo intval($item->id); ?>);" />
-<?php } ?>
-    </td>
-    <td class="lastcol"><nobr>[<?php echo esc_html($this->shorttag); ?> id="<?php echo intval($item->id); ?>"]<nobr></td>
-   </tr>
+					</div>
+				</div>
+			</div>
+		</td>
+		<td class="lastcol">
+			<button type="button" class="ahb-shortcode-copy" data-shortcode="<?php echo esc_attr($sc_text); ?>" onclick="ahbCopyListShortcode(this);" title="<?php esc_attr_e('Click to copy shortcode','appointment-hour-booking'); ?>">
+				<span class="ahb-sc-text"><?php echo esc_html($sc_text); ?></span>
+				<span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
+			</button>
+		</td>
+	</tr>
 <?php
     }
    }
 ?>
-
-  </table>
-
-     <div class="clearer"></div>
-
-	</div>
+	</tbody>
+	</table>
 </div>
 
-
-
-
 <div id="normal-sortables" class="meta-box-sortables">
-
 <?php if ($current_user_access) { ?>
-
-
 <?php
 	if( count( $cpappb_addons_active_list ) )
 	{
@@ -254,14 +498,14 @@ $nonce = wp_create_nonce( 'cpappb_actions_list' );
         }
 	}
 ?>
-
-
-
 <?php } ?>
-
 </div>
 
-
-[<a href="https://apphourbooking.dwbooster.com/contact-us" target="_blank"><?php esc_html_e('Request Custom Modifications','appointment-hour-booking'); ?></a>] | [<a href="https://wordpress.org/support/plugin/appointment-hour-booking#new-post" target="_blank"><?php esc_html_e('Free Support','appointment-hour-booking'); ?></a>] | [<a href="<?php echo esc_attr($this->plugin_URL); ?>" target="_blank"><?php esc_html_e('Help','appointment-hour-booking'); ?></a>]
-</form>
+<div class="ahb-footer-links">
+	<a href="https://apphourbooking.dwbooster.com/contact-us" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Request Custom Modifications','appointment-hour-booking'); ?></a>
+	<span class="ahb-footer-sep">&middot;</span>
+	<a href="https://wordpress.org/support/plugin/appointment-hour-booking#new-post" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Free Support','appointment-hour-booking'); ?></a>
+	<span class="ahb-footer-sep">&middot;</span>
+	<a href="<?php echo esc_attr($this->plugin_URL); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Help','appointment-hour-booking'); ?></a>
+</div>
 </div>

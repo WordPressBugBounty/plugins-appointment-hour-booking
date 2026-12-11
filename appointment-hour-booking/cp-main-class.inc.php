@@ -16,6 +16,7 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
     private $booking_form_nonce = false;
     public $CP_CFPP_global_templates;
     public $gdpr = null;
+    public $mcp_abilities = null;
     protected $postURL = '';
     protected $wizard_result = array();
 
@@ -198,7 +199,7 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                                       'rep_emailformat' => $this->get_option('rep_emailformat', 'text'),
                                       'rep_message' => $this->get_option('rep_message', 'Attached you will find the data from the form submissions.'),
 
-                                      'cv_enable_captcha' => $this->get_option('cv_enable_captcha', CP_APPBOOK_DEFAULT_cv_enable_captcha),
+                                      'cv_enable_captcha' => 'false',
                                       'cv_width' => $this->get_option('cv_width', CP_APPBOOK_DEFAULT_cv_width),
                                       'cv_height' => $this->get_option('cv_height', CP_APPBOOK_DEFAULT_cv_height),
                                       'cv_chars' => $this->get_option('cv_chars', CP_APPBOOK_DEFAULT_cv_chars),
@@ -212,6 +213,8 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                                       'cv_text_enter_valid_captcha' => $this->get_option('cv_text_enter_valid_captcha', CP_APPBOOK_DEFAULT_cv_text_enter_valid_captcha)
                                      )
                       );
+            update_option( 'cp_cpappb_quickstart_pending', '1' );
+            set_transient( 'cp_cpappb_activation_redirect', '1', 60 );
         }
     }
 
@@ -476,8 +479,9 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                     case 'options':
                         if ( is_admin() && $this->check_current_user_access( intval( $selection[$i][9] ) ) )
                         {
-                            echo '<div style="width:100px; zoom:75%; overflow:none">';                            
-                            ?><div style="clear:both;"><nobr><?php $this->render_status_box('sb'.intval($selection[$i][12]).'_'.intval($selection[$i][8]), $selection[$i][6]); ?><br><input style="float:left" class="button" type="button" name="calups_<?php echo intval($selection[$i][12]); ?>" value="<?php esc_html_e('Update Status','appointment-hour-booking'); ?>" onclick="cp_UpsItem(<?php echo intval($selection[$i][12]); ?>,<?php echo intval($selection[$i][8]); ?>);" /></nobr></div><?php
+                            $sb_id = 'sb'.intval($selection[$i][12]).'_'.intval($selection[$i][8]);
+                            echo '<div class="ahb-schedule-row-options" data-msg-id="'.intval($selection[$i][12]).'" data-app-idx="'.intval($selection[$i][8]).'">';
+                            $this->render_status_box($sb_id, $selection[$i][6]);
                             echo '</div>';
                         }
                         else
@@ -498,13 +502,56 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         $nonce = wp_create_nonce( 'cpappb_actions_booking_' . $current_cal );
 ?>
 <?php if ( is_admin() && $this->check_current_user_access( $current_cal ) ) { ?>
-<script> 
+<script>
+ function ahbScheduleStatusKey(val)
+ {
+     var v = (val || '').toLowerCase();
+     if (v === '') return 'approved';
+     if (v === 'pending') return 'pending';
+     if (v === 'attended') return 'attended';
+     if (v === 'rejected') return 'rejected';
+     if (v.indexOf('cancel') !== -1) return 'cancelled';
+     return '';
+ }
  function cp_UpsItem(id,item)
  {
-     var status = document.getElementById("sb"+id+"_"+item).options[document.getElementById("sb"+id+"_"+item).selectedIndex].value;
-     var reason = "";
-     document.location = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>&anonce=<?php echo esc_js($nonce); ?>&cal=<?php echo intval($_GET["cal"]); ?>&list=1&ud='+id+'&status='+status+'&udidx='+(item-1)+'&or=shlist&r='+Math.random();    
+     var sel = document.getElementById("sb"+id+"_"+item);
+     if (!sel) return;
+     var status = sel.options[sel.selectedIndex].value;
+     sel.setAttribute('data-status', ahbScheduleStatusKey(status));
+     sel.disabled = true;
+     var url = 'admin.php?page=<?php echo esc_js($this->menu_parameter); ?>&anonce=<?php echo esc_js($nonce); ?>&cal=<?php echo intval($current_cal); ?>&list=1&ud='+id+'&status='+encodeURIComponent(status)+'&udidx='+(item-1)+'&r='+Math.random();
+     jQuery.get(url, function() {
+         sel.disabled = false;
+         var $row = jQuery(sel).closest('.cpapp_no_wrap');
+         var statusLabel = status === '' ? '<?php echo esc_js(__('Approved','appointment-hour-booking')); ?>' : status;
+         $row.find('.cpappb_field_7').text(statusLabel);
+         if (status !== '' && status.toLowerCase() !== 'attended') {
+             $row.children('div').addClass('cpappb_cancelled');
+         } else {
+             $row.children('div').removeClass('cpappb_cancelled');
+         }
+         var $wrap = jQuery(sel).closest('.ahb-schedule-row-options');
+         $wrap.find('.ahb-inline-saved-check').remove();
+         var $chk = jQuery('<span class="ahb-inline-saved-check" aria-live="polite">&#10003;</span>');
+         $wrap.append($chk);
+         $chk.delay(1400).fadeOut(400, function(){ jQuery(this).remove(); });
+     }).fail(function() {
+         sel.disabled = false;
+     });
  }
+ jQuery(function($){
+     $('.ahb-schedule-row-options').each(function(){
+         var $wrap = $(this);
+         var msgId = $wrap.data('msg-id');
+         var appIdx = $wrap.data('app-idx');
+         var $sel = $wrap.find('select');
+         if ($sel.length) {
+             $sel.attr('data-status', ahbScheduleStatusKey($sel.val()));
+             $sel.on('change', function(){ cp_UpsItem(msgId, appIdx); });
+         }
+     });
+ });
  </script>
 <?php } 
         $buffered_contents = ob_get_contents();
@@ -937,6 +984,10 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         add_menu_page( $this->plugin_name.' '.__( 'Options' ,'appointment-hour-booking'), $this->plugin_name, 'read', $this->menu_parameter, array($this, 'settings_page') );
         add_submenu_page( $this->menu_parameter, __('General Settings' ,'appointment-hour-booking'), __('General Settings' ,'appointment-hour-booking'), 'edit_pages', $this->menu_parameter."_settings", array($this, 'settings_page') );
         add_submenu_page( $this->menu_parameter, __('Add Ons' ,'appointment-hour-booking'), __('Add Ons' ,'appointment-hour-booking'), 'edit_pages', $this->menu_parameter."_addons", array($this, 'settings_page') );
+        add_submenu_page( $this->menu_parameter, __('AI & MCP Abilities' ,'appointment-hour-booking'), __('AI & MCP' ,'appointment-hour-booking').
+         ' <span class="apphourbk-new-feature-label">'.
+         __('New' ,'appointment-hour-booking').'</span>'
+        , 'manage_options', $this->menu_parameter."_mcp", array($this, 'settings_page') );
         add_submenu_page( $this->menu_parameter, __('Styles Editor' ,'appointment-hour-booking'), __('Styles Editor' ,'appointment-hour-booking').
          ' <span class="apphourbk-new-feature-label">'.
          __('New' ,'appointment-hour-booking').'</span>'
@@ -1037,7 +1088,11 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         else if ($this->get_param("page") == $this->menu_parameter.'_addons')
         {
             @include_once dirname( __FILE__ ) . '/cp-addons.inc.php';
-        } 
+        }
+        else if ($this->get_param("page") == $this->menu_parameter.'_mcp')
+        {
+            @include_once dirname( __FILE__ ) . '/cp-admin-int-mcp.inc.php';
+        }
         else if ($this->get_param("cal") || $this->get_param("cal") == '0' || $this->get_param("pwizard") == '1')
         {
             $this->item = intval($this->get_param("cal"));
@@ -1062,8 +1117,55 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             else
                 @include_once dirname( __FILE__ ) . '/cp-admin-int.inc.php';
         }
+        else if ( $this->get_param("quickstart") == '1' && current_user_can( 'manage_options' ) )
+        {
+            @include_once dirname( __FILE__ ) . '/cp-quickstart-wizard.inc.php';
+        }
         else
-            @include_once dirname( __FILE__ ) . '/cp-admin-int-list.inc.php';
+        {
+            $ahb_qs_auto_open = (
+                current_user_can( 'manage_options' ) &&
+                get_option( 'cp_cpappb_quickstart_pending', '' ) === '1' &&
+                ! isset( $_GET['a'] ) &&
+                ! isset( $_GET['d'] ) &&
+                ! isset( $_GET['c'] ) &&
+                ! isset( $_GET['u'] ) &&
+                ! isset( $_GET['confirm'] ) &&
+                ! isset( $_GET['skip_quickstart'] )
+            );
+
+            if ( $ahb_qs_auto_open )
+            {
+                @include_once dirname( __FILE__ ) . '/cp-quickstart-wizard.inc.php';
+            }
+            else
+            {
+                if ( current_user_can( 'manage_options' ) )
+                {
+                    ob_start();
+                    @include_once dirname( __FILE__ ) . '/cp-admin-int-list.inc.php';
+                    $ahb_list_output = ob_get_clean();
+                    $ahb_qs_url      = admin_url( 'admin.php?page=' . $this->menu_parameter . '&quickstart=1' );
+                    $ahb_qs_btn      = '<a href="' . esc_url( $ahb_qs_url ) . '" class="button button-primary ahb-qs-launch-btn"><span class="dashicons dashicons-lightbulb" aria-hidden="true"></span><span>' . esc_html__( 'Quick Start Wizard', 'appointment-hour-booking' ) . '</span></a>';
+                    if ( strpos( $ahb_list_output, '<div class="ahb-header-actions">' ) !== false ) {
+                        $ahb_list_output = preg_replace(
+                            '/<div class="ahb-header-actions">/',
+                            '<div class="ahb-header-actions">' . "
+		" . $ahb_qs_btn,
+                            $ahb_list_output,
+                            1
+                        );
+                    } else {
+                        $ahb_list_output = '<div class="ahb-qs-top-bar">' . $ahb_qs_btn . '</div>' . $ahb_list_output;
+                    }
+                    echo $ahb_list_output; // phpcs:ignore WordPress.Security.EscapeOutput
+                }
+                else
+                {
+                    @include_once dirname( __FILE__ ) . '/cp-admin-int-list.inc.php';
+                }
+            }
+        }
     }
 
 
@@ -1325,9 +1427,14 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
 
     function insert_adminScripts( $hook ) {
         
-        wp_enqueue_style('cpapp-genstyle', plugins_url('/css/genstyle.css', __FILE__));
+        $genstyle_path = dirname( __FILE__ ) . '/css/genstyle.css';
+        $genstyle_ver  = file_exists( $genstyle_path ) ? filemtime( $genstyle_path ) : '2.0';
+        wp_enqueue_style('cpapp-genstyle', plugins_url('/css/genstyle.css', __FILE__), array(), $genstyle_ver);
+
+        $current_admin_page = (string) $this->get_param("page");
+        $is_plugin_page     = ( $current_admin_page === $this->menu_parameter || strpos( $current_admin_page, $this->menu_parameter . '_' ) === 0 );
         
-        if ($this->get_param("page") == $this->menu_parameter && $this->get_param("blocktimes") != '1' && $this->get_param("addbk") != '1')
+        if ($current_admin_page == $this->menu_parameter && $this->get_param("blocktimes") != '1' && $this->get_param("addbk") != '1' && $this->get_param("quickstart") != '1')
         {
             wp_deregister_script( 'bootstrap-datepicker-js' );
             wp_register_script('bootstrap-datepicker-js', plugins_url('/js/nope.js', __FILE__));
@@ -1337,13 +1444,14 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             wp_deregister_script( 'tribe-events-bootstrap-datepicker' );
             wp_register_script('tribe-events-bootstrap-datepicker', plugins_url('/js/nope.js', __FILE__));
 
+            $builder_deps = array("jquery","jquery-ui-core","jquery-ui-sortable","jquery-ui-draggable","jquery-ui-tabs","jquery-ui-droppable","jquery-ui-button","jquery-ui-datepicker");
             if (defined("CP_AHB_DYNAMIC_LOADING"))
             {
-                wp_enqueue_script( $this->prefix.'_builder_script', $this->get_site_url( true ).'?cp_cpappb_resources=admin',array("jquery","jquery-ui-core","jquery-ui-sortable","jquery-ui-tabs","jquery-ui-droppable","jquery-ui-button","jquery-ui-datepicker") );
+                wp_enqueue_script( $this->prefix.'_builder_script', $this->get_site_url( true ).'?cp_cpappb_resources=admin', $builder_deps );
             }
             else
             {
-                wp_enqueue_script( $this->prefix.'_builder_script', plugins_url('js/fbuilder-admin.js', __FILE__),array("jquery","jquery-ui-core","jquery-ui-sortable","jquery-ui-tabs","jquery-ui-droppable","jquery-ui-button","jquery-ui-datepicker") );
+                wp_enqueue_script( $this->prefix.'_builder_script', plugins_url('js/fbuilder-admin.js', __FILE__), $builder_deps );
             }
                 
             if (isset($_GET["report"]) && $_GET["report"] == '1') 
@@ -1373,9 +1481,10 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                 wp_enqueue_script('cptslots-schedcal-multiview', plugins_url('/mv/js/multiview.js', __FILE__));                 
             }
 
+            $style_path = dirname( __FILE__ ) . '/css/style.css';
+            $style_ver  = file_exists( $style_path ) ? filemtime( $style_path ) : '2.0';
             wp_enqueue_style('jquery-style', plugins_url('/css/cupertino/jquery-ui-1.8.20.custom.css', __FILE__));            
-            wp_enqueue_style('cpapp-style', plugins_url('/css/style.css', __FILE__));
-            wp_enqueue_style('cpapp-newadminstyle', plugins_url('/css/newadminlayout.css', __FILE__), array(), '1.3');
+            wp_enqueue_style('cpapp-style', plugins_url('/css/style.css', __FILE__), array(), $style_ver);
             $calendar_language = $this->get_option('calendar_language','');
             if ($calendar_language == '') $calendar_language = $this->autodetect_language();
             if ($calendar_language != '')
@@ -1385,8 +1494,13 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             
             wp_deregister_script( 'tribe-events-bootstrap-datepicker' );
             wp_register_script('tribe-events-bootstrap-datepicker', plugins_url('/js/nope.js', __FILE__)); 
-            
-            wp_enqueue_style('cpapp-newadminstyle', plugins_url('/css/newadminlayout.css', __FILE__)); 
+        }
+
+        // Load unified modern admin stylesheet across ALL plugin admin pages (last in cascade)
+        if ( $is_plugin_page ) {
+            $admin_css_path = dirname( __FILE__ ) . '/css/newadminlayout.css';
+            $admin_css_ver  = file_exists( $admin_css_path ) ? filemtime( $admin_css_path ) : '2.0';
+            wp_enqueue_style('cpapp-newadminstyle', plugins_url('/css/newadminlayout.css', __FILE__), array(), $admin_css_ver);
         }
         if( 'post.php' != $hook  && 'post-new.php' != $hook )
             return;
@@ -1443,6 +1557,20 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
        
        cpappb_loading_add_ons();     
 
+       add_action( 'wp_ajax_cpappb_toggle_addon', array( $this, 'handle_toggle_addon_ajax' ) );
+       add_action( 'wp_ajax_cpappb_rename_form', array( $this, 'handle_rename_form_ajax' ) );
+       add_action( 'wp_ajax_cpappb_create_thankyou_page', array( $this, 'handle_create_thankyou_page_ajax' ) );
+       add_action( 'wp_ajax_cpappb_quickstart_dismiss', array( $this, 'handle_quickstart_dismiss_ajax' ) );
+       add_action( 'wp_ajax_cpappb_quickstart_save', array( $this, 'handle_quickstart_save_ajax' ) );
+       add_action( 'wp_ajax_cpappb_quickstart_publish', array( $this, 'handle_quickstart_publish_ajax' ) );
+       add_action( 'admin_init', array( $this, 'handle_quickstart_activation_redirect' ) );
+
+       if ( file_exists( dirname( __FILE__ ) . '/cp-mcp-abilities.inc.php' ) ) {
+           require_once dirname( __FILE__ ) . '/cp-mcp-abilities.inc.php';
+           if ( class_exists( 'CP_AppBooking_MCP_Abilities' ) ) {
+               $this->mcp_abilities = new CP_AppBooking_MCP_Abilities( $this );
+           }
+       }
        add_action( 'wp_ajax_cpappb_toggle_ai_reply', array( $this, 'handle_toggle_ai_reply_ajax' ) );
        add_action( 'wp_ajax_cpappb_generate_ai_reply', array( $this, 'handle_generate_ai_reply_ajax' ) );
        add_action( 'wp_ajax_cpappb_send_reply', array( $this, 'handle_send_reply_ajax' ) );
@@ -2127,15 +2255,23 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                 if ( function_exists( 'session_start' ) && session_status() === PHP_SESSION_NONE ) {
                     @session_start();
                 }
-                $session_code     = isset( $_SESSION['rand_code' . $sequence] ) ? strtolower( sanitize_text_field( (string) $_SESSION['rand_code' . $sequence] ) ) : '';
-                $cookie_val       = isset( $_COOKIE['rand_code' . $sequence] ) ? sanitize_text_field( wp_unslash( $_COOKIE['rand_code' . $sequence] ) ) : '';
-                $transient_code   = ( $cookie_val !== '' ) ? strtolower( (string) get_transient( 'ahb-captcha-' . sanitize_key( $cookie_val ) ) ) : '';
+                $session_code    = isset( $_SESSION['rand_code' . $sequence] ) ? strtolower( sanitize_text_field( (string) $_SESSION['rand_code' . $sequence] ) ) : '';
+                $cookie_val      = isset( $_COOKIE['rand_code' . $sequence] ) ? sanitize_text_field( wp_unslash( $_COOKIE['rand_code' . $sequence] ) ) : '';
+                $transient_code  = ( $cookie_val !== '' ) ? strtolower( (string) get_transient( 'ahb-captcha-' . sanitize_key( $cookie_val ) ) ) : '';
 
-                $session_match    = ( $session_code !== '' && $submitted_code === $session_code );
-                $transient_match  = ( $transient_code !== '' && $submitted_code === $transient_code );
-                $md5_cookie_match = ( $cookie_val !== '' && md5( $submitted_code ) === $cookie_val );
+                $session_match   = ( $submitted_code !== '' && $session_code !== '' && hash_equals( $session_code, $submitted_code ) );
+                $transient_match = ( $submitted_code !== '' && $transient_code !== '' && hash_equals( $transient_code, $submitted_code ) );
 
-                $captcha_valid = ( $session_match || $transient_match || $md5_cookie_match );
+                $captcha_valid = ( $session_match || $transient_match );
+
+                if ( ! $captcha_valid ) {
+                    if ( isset( $_SESSION['rand_code' . $sequence] ) ) {
+                        $_SESSION['rand_code' . $sequence] = '';
+                    }
+                    if ( $cookie_val !== '' ) {
+                        delete_transient( 'ahb-captcha-' . sanitize_key( $cookie_val ) );
+                    }
+                }
             }
         }
 
@@ -4632,6 +4768,750 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             return $text;
     }
 
+
+    /**
+     * Redirects once to the Quick Start Wizard immediately after first plugin activation.
+     */
+    public function handle_quickstart_activation_redirect() {
+        if ( get_transient( 'cp_cpappb_activation_redirect' ) !== '1' ) {
+            return;
+        }
+        delete_transient( 'cp_cpappb_activation_redirect' );
+
+        if ( wp_doing_ajax() || is_network_admin() || isset( $_GET['activate-multi'] ) ) {
+            return;
+        }
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        if ( isset( $_GET['page'] ) && sanitize_text_field( wp_unslash( $_GET['page'] ) ) === $this->menu_parameter ) {
+            return;
+        }
+
+        wp_safe_redirect( admin_url( 'admin.php?page=' . $this->menu_parameter . '&quickstart=1' ) );
+        exit;
+    }
+
+    /**
+     * AJAX Handler: Dismiss the Quick Start Wizard so it will not auto-open again.
+     */
+    public function handle_quickstart_dismiss_ajax() {
+        check_ajax_referer( 'cpappb_quickstart_wizard', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        }
+
+        update_option( 'cp_cpappb_quickstart_pending', 'dismissed' );
+        delete_transient( 'cp_cpappb_activation_redirect' );
+
+        wp_send_json_success(
+            array(
+                'redirect' => admin_url( 'admin.php?page=' . $this->menu_parameter ),
+            )
+        );
+    }
+
+    /**
+     * Helper: Create a Confirmation / Thank You Page and return its metadata array or WP_Error.
+     */
+    private function create_thankyou_page_internal( $page_title, $page_message, $requested_status = 'publish', $include_home_btn = true ) {
+        $page_title = trim( (string) $page_title );
+        if ( '' === $page_title ) {
+            $page_title = __( 'Booking Confirmed — Thank You', 'appointment-hour-booking' );
+        }
+
+        $page_message = trim( (string) $page_message );
+        if ( '' === $page_message ) {
+            $page_message = __( 'Thank you for your booking! Your appointment request has been received and a confirmation email has been sent to your inbox.', 'appointment-hour-booking' );
+        }
+
+        $post_status = ( 'publish' === $requested_status && current_user_can( 'publish_pages' ) ) ? 'publish' : 'draft';
+        $use_blocks  = ( function_exists( 'use_block_editor_for_post_type' ) && use_block_editor_for_post_type( 'page' ) );
+        $paragraphs  = preg_split( '/\r\n|\r|\n/', $page_message );
+        $blocks      = array();
+
+        foreach ( $paragraphs as $para ) {
+            $para = trim( (string) $para );
+            if ( '' === $para ) {
+                continue;
+            }
+            if ( $use_blocks ) {
+                $blocks[] = "<!-- wp:paragraph -->\n<p>" . esc_html( $para ) . "</p>\n<!-- /wp:paragraph -->";
+            } else {
+                $blocks[] = '<p>' . esc_html( $para ) . '</p>';
+            }
+        }
+
+        if ( $include_home_btn ) {
+            $home_link  = esc_url( home_url( '/' ) );
+            $home_label = esc_html__( 'Return to Home', 'appointment-hour-booking' );
+            if ( $use_blocks ) {
+                $blocks[] = "<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button -->\n<div class=\"wp-block-button\"><a class=\"wp-block-button__link wp-element-button\" href=\"" . $home_link . "\">" . $home_label . "</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons -->";
+            } else {
+                $blocks[] = '<p><a class="button" href="' . $home_link . '">' . $home_label . '</a></p>';
+            }
+        }
+
+        $inserted = wp_insert_post(
+            array(
+                'post_title'   => $page_title,
+                'post_type'    => 'page',
+                'post_content' => wp_slash( implode( "\n\n", $blocks ) ),
+                'post_status'  => $post_status,
+            ),
+            true
+        );
+
+        if ( is_wp_error( $inserted ) || ! $inserted ) {
+            return is_wp_error( $inserted )
+                ? $inserted
+                : new WP_Error( 'ahb_ty_create_failed', __( 'Could not create the Thank You page. Please try again.', 'appointment-hour-booking' ) );
+        }
+
+        $post_id   = intval( $inserted );
+        $permalink = get_permalink( $post_id );
+
+        return array(
+            'post_id'     => $post_id,
+            'post_title'  => $page_title,
+            'post_status' => $post_status,
+            'permalink'   => $permalink,
+            'view_url'    => ( 'publish' === $post_status ) ? $permalink : get_preview_post_link( $post_id ),
+            'edit_url'    => get_edit_post_link( $post_id, 'raw' ),
+        );
+    }
+
+    /**
+     * AJAX Handler: Save Quick Start Wizard Calendar, Services, Schedule, Notifications & Thank You Page.
+     */
+    public function handle_quickstart_save_ajax() {
+        global $wpdb;
+        check_ajax_referer( 'cpappb_quickstart_wizard', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        }
+
+        $cal_name      = isset( $_POST['calendar_name'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['calendar_name'] ) ) ) : '';
+        $form_title    = isset( $_POST['form_title'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['form_title'] ) ) ) : '';
+        $form_desc     = isset( $_POST['form_desc'] ) ? trim( sanitize_textarea_field( wp_unslash( $_POST['form_desc'] ) ) ) : '';
+        $target_mode   = isset( $_POST['target_mode'] ) ? sanitize_key( wp_unslash( $_POST['target_mode'] ) ) : 'new';
+        $target_cal_id = isset( $_POST['target_cal_id'] ) ? intval( $_POST['target_cal_id'] ) : 0;
+
+        if ( '' === $cal_name ) {
+            $cal_name = __( 'Booking Calendar', 'appointment-hour-booking' );
+        }
+        if ( '' === $form_title ) {
+            $form_title = $cal_name;
+        }
+
+        // Parse services JSON
+        $raw_services = isset( $_POST['services_json'] ) ? wp_unslash( $_POST['services_json'] ) : '[]';
+        $decoded_svcs = json_decode( $raw_services, true );
+        $services     = array();
+        $max_capacity = 1;
+        if ( is_array( $decoded_svcs ) ) {
+            $idx = 1;
+            foreach ( $decoded_svcs as $svc ) {
+                if ( ! is_array( $svc ) ) {
+                    continue;
+                }
+                $s_name = isset( $svc['name'] ) ? trim( sanitize_text_field( $svc['name'] ) ) : '';
+                if ( '' === $s_name ) {
+                    continue;
+                }
+                $s_dur   = isset( $svc['duration'] ) ? max( 5, min( 1440, intval( $svc['duration'] ) ) ) : 60;
+                $s_price = isset( $svc['price'] ) ? max( 0, floatval( $svc['price'] ) ) : 0;
+                $s_cap   = isset( $svc['capacity'] ) ? max( 1, min( 500, intval( $svc['capacity'] ) ) ) : 1;
+                if ( $s_cap > $max_capacity ) {
+                    $max_capacity = $s_cap;
+                }
+                $services[] = array(
+                    'name'     => $s_name,
+                    'price'    => $s_price,
+                    'capacity' => $s_cap,
+                    'duration' => $s_dur,
+                    'pb'       => 0,
+                    'pa'       => 0,
+                    'ohindex'  => 0,
+                    'idx'      => $idx++,
+                );
+            }
+        }
+        if ( empty( $services ) ) {
+            $services[] = array(
+                'name'     => __( 'Standard Appointment', 'appointment-hour-booking' ),
+                'price'    => 25,
+                'capacity' => 1,
+                'duration' => 60,
+                'pb'       => 0,
+                'pa'       => 0,
+                'ohindex'  => 0,
+                'idx'      => 1,
+            );
+        }
+
+        // Working days (7 booleans, Sun..Sat)
+        $raw_wd        = isset( $_POST['working_days'] ) ? wp_unslash( $_POST['working_days'] ) : '';
+        $decoded_wd    = json_decode( $raw_wd, true );
+        $working_dates = array( false, true, true, true, true, true, false );
+        if ( is_array( $decoded_wd ) && count( $decoded_wd ) === 7 ) {
+            $any_day = false;
+            for ( $w = 0; $w < 7; $w++ ) {
+                $working_dates[ $w ] = ! empty( $decoded_wd[ $w ] );
+                if ( $working_dates[ $w ] ) {
+                    $any_day = true;
+                }
+            }
+            if ( ! $any_day ) {
+                $working_dates[1] = true;
+            }
+        }
+
+        $open_h1       = isset( $_POST['open_h1'] ) ? max( 0, min( 23, intval( $_POST['open_h1'] ) ) ) : 9;
+        $open_h2       = isset( $_POST['open_h2'] ) ? max( 1, min( 23, intval( $_POST['open_h2'] ) ) ) : 17;
+        if ( $open_h2 <= $open_h1 ) {
+            $open_h2 = min( 23, $open_h1 + 1 );
+        }
+        $military_time = ( isset( $_POST['military_time'] ) && intval( $_POST['military_time'] ) === 0 ) ? 0 : 1;
+        $show_cost     = ! empty( $_POST['show_total_cost'] ) && intval( $_POST['show_total_cost'] ) === 1;
+        $show_end_time = ! empty( $_POST['show_end_time'] ) && intval( $_POST['show_end_time'] ) === 1;
+        $currency_sym  = isset( $_POST['currency_symbol'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['currency_symbol'] ) ) ) : '$';
+        if ( '' === $currency_sym ) {
+            $currency_sym = '$';
+        }
+        $cost_format   = ( '€' === $currency_sym ) ? '{0} €' : ( $currency_sym . ' {0}' );
+        $show_quantity = ( $max_capacity > 1 );
+
+        // Optional fields
+        $inc_name  = ! empty( $_POST['include_name'] ) && intval( $_POST['include_name'] ) === 1;
+        $inc_phone = ! empty( $_POST['include_phone'] ) && intval( $_POST['include_phone'] ) === 1;
+        $inc_gdpr  = ! empty( $_POST['include_gdpr'] ) && intval( $_POST['include_gdpr'] ) === 1;
+
+        // Build schema-valid form_structure array
+        $fields   = array();
+        $field_no = 1;
+        $idx_pos  = 0;
+
+        $fields[] = array(
+            'form_identifier'     => '',
+            'name'                => 'fieldname' . $field_no++,
+            'shortlabel'          => '',
+            'index'               => $idx_pos++,
+            'ftype'               => 'fapp',
+            'userhelp'            => '',
+            'userhelpTooltip'     => false,
+            'csslayout'           => '',
+            'title'               => __( 'Select Service, Date & Time', 'appointment-hour-booking' ),
+            'services'            => $services,
+            'openhours'           => array(),
+            'allOH'               => array(
+                array(
+                    'name'      => 'Default',
+                    'openhours' => array(
+                        array(
+                            'type' => 'all',
+                            'd'    => '',
+                            'h1'   => $open_h1,
+                            'm1'   => 0,
+                            'h2'   => $open_h2,
+                            'm2'   => 0,
+                        ),
+                    ),
+                ),
+            ),
+            'dateFormat'          => 'mm/dd/yy',
+            'showDropdown'        => false,
+            'showTotalCost'       => $show_cost,
+            'showTotalCostFormat' => $cost_format,
+            'showEndTime'         => $show_end_time,
+            'showQuantity'        => $show_quantity,
+            'usedSlotsCheckbox'   => false,
+            'avoidOverlaping'     => true,
+            'emptySelectCheckbox' => false,
+            'emptySelect'         => __( '-- Please select service --', 'appointment-hour-booking' ),
+            'dropdownRange'       => '-10:+10',
+            'working_dates'       => $working_dates,
+            'numberOfMonths'      => 1,
+            'maxNumberOfApp'      => 0,
+            'firstDay'            => intval( get_option( 'start_of_week', 0 ) ),
+            'minDate'             => '0',
+            'maxDate'             => '',
+            'defaultDate'         => '',
+            'invalidDates'        => '',
+            'tmpinvalidDates'     => array(),
+            'required'            => true,
+            'bSlotsCheckbox'      => true,
+            'bSlots'              => 30,
+            'militaryTime'        => $military_time,
+            'autonum'             => count( $services ),
+            'autonumStaff'        => 0,
+            'quantityMin'         => 1,
+        );
+
+        if ( $inc_name ) {
+            $fields[] = array(
+                'form_identifier' => '',
+                'name'            => 'fieldname' . $field_no++,
+                'shortlabel'      => __( 'Name', 'appointment-hour-booking' ),
+                'index'           => $idx_pos++,
+                'ftype'           => 'ftext',
+                'userhelp'        => '',
+                'userhelpTooltip' => false,
+                'csslayout'       => '',
+                'title'           => __( 'Full Name', 'appointment-hour-booking' ),
+                'predefined'      => '',
+                'predefinedClick' => false,
+                'required'        => true,
+                'size'            => 'large',
+                'minlength'       => '',
+                'maxlength'       => '',
+                'equalTo'         => '',
+            );
+        }
+
+        $email_field_name = 'fieldname' . $field_no++;
+        $fields[]         = array(
+            'form_identifier' => '',
+            'name'            => $email_field_name,
+            'shortlabel'      => __( 'Email', 'appointment-hour-booking' ),
+            'index'           => $idx_pos++,
+            'ftype'           => 'femail',
+            'userhelp'        => '',
+            'userhelpTooltip' => false,
+            'csslayout'       => '',
+            'title'           => __( 'Email', 'appointment-hour-booking' ),
+            'predefined'      => '',
+            'predefinedClick' => false,
+            'required'        => true,
+            'size'            => 'large',
+            'equalTo'         => '',
+        );
+
+        if ( $inc_phone ) {
+            $fields[] = array(
+                'form_identifier' => '',
+                'name'            => 'fieldname' . $field_no++,
+                'shortlabel'      => __( 'Phone', 'appointment-hour-booking' ),
+                'index'           => $idx_pos++,
+                'ftype'           => 'ftext',
+                'userhelp'        => '',
+                'userhelpTooltip' => false,
+                'csslayout'       => '',
+                'title'           => __( 'Phone Number', 'appointment-hour-booking' ),
+                'predefined'      => '',
+                'predefinedClick' => false,
+                'required'        => false,
+                'size'            => 'large',
+                'minlength'       => '',
+                'maxlength'       => '',
+                'equalTo'         => '',
+            );
+        }
+
+        if ( $inc_gdpr ) {
+            $fields[] = array(
+                'form_identifier' => '',
+                'name'            => 'fieldname' . $field_no++,
+                'shortlabel'      => __( 'Consent', 'appointment-hour-booking' ),
+                'index'           => $idx_pos++,
+                'ftype'           => 'facceptance',
+                'userhelp'        => '',
+                'userhelpTooltip' => false,
+                'csslayout'       => '',
+                'title'           => __( 'I agree to the terms and privacy policy', 'appointment-hour-booking' ),
+                'value'           => __( 'I accept', 'appointment-hour-booking' ),
+                'url'             => function_exists( 'get_privacy_policy_url' ) ? (string) get_privacy_policy_url() : '',
+                'message'         => '',
+                'required'        => true,
+            );
+        }
+
+        $form_meta = array(
+            'title'        => $form_title,
+            'description'  => $form_desc,
+            'formlayout'   => 'top_aligned',
+            'formtemplate' => 'ahb_m5',
+            'evalequations'=> 1,
+            'autocomplete' => 1,
+            'autofocus'    => false,
+        );
+
+        $form_structure_json = wp_json_encode( array( $fields, array( $form_meta ) ) );
+
+        // Notifications
+        $default_admin_email = get_option( 'admin_email' );
+        if ( ! is_email( $default_admin_email ) ) {
+            $default_admin_email = get_the_author_meta( 'user_email', get_current_user_id() );
+        }
+        $admin_email    = isset( $_POST['admin_email'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['admin_email'] ) ) ) : $default_admin_email;
+        $from_email     = isset( $_POST['from_email'] ) ? trim( sanitize_email( wp_unslash( $_POST['from_email'] ) ) ) : $default_admin_email;
+        $from_name      = isset( $_POST['from_name'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['from_name'] ) ) ) : get_bloginfo( 'name' );
+        $send_user_copy = ( ! empty( $_POST['send_user_copy'] ) && intval( $_POST['send_user_copy'] ) === 1 ) ? 'true' : 'false';
+
+        if ( '' === $admin_email ) {
+            $admin_email = $default_admin_email;
+        }
+        if ( '' === $from_email ) {
+            $from_email = $default_admin_email;
+        }
+
+        // Confirmation / Thank You Page resolution
+        $ty_mode       = isset( $_POST['ty_mode'] ) ? sanitize_key( wp_unslash( $_POST['ty_mode'] ) ) : 'create';
+        $return_url    = home_url( '/' );
+        $ty_page_info  = null;
+
+        if ( 'create' === $ty_mode ) {
+            if ( ! current_user_can( 'edit_pages' ) ) {
+                wp_send_json_error( __( 'You do not have permission to create a Thank You page.', 'appointment-hour-booking' ) );
+            }
+            $ty_title   = isset( $_POST['ty_title'] ) ? sanitize_text_field( wp_unslash( $_POST['ty_title'] ) ) : '';
+            $ty_message = isset( $_POST['ty_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ty_message'] ) ) : '';
+            $ty_status  = isset( $_POST['ty_status'] ) ? sanitize_key( wp_unslash( $_POST['ty_status'] ) ) : 'publish';
+            $ty_home    = ! empty( $_POST['ty_home_btn'] ) && intval( $_POST['ty_home_btn'] ) === 1;
+
+            $ty_res = $this->create_thankyou_page_internal( $ty_title, $ty_message, $ty_status, $ty_home );
+            if ( is_wp_error( $ty_res ) ) {
+                wp_send_json_error( $ty_res->get_error_message() );
+            }
+            $ty_page_info = $ty_res;
+            $return_url   = $ty_res['permalink'];
+        } elseif ( 'existing' === $ty_mode ) {
+            $ty_page_id = isset( $_POST['ty_page_id'] ) ? intval( $_POST['ty_page_id'] ) : 0;
+            if ( $ty_page_id > 0 && get_post( $ty_page_id ) ) {
+                $return_url = get_permalink( $ty_page_id );
+            }
+        } elseif ( 'custom' === $ty_mode ) {
+            $custom_url = isset( $_POST['ty_custom_url'] ) ? trim( esc_url_raw( wp_unslash( $_POST['ty_custom_url'] ) ) ) : '';
+            if ( '' !== $custom_url ) {
+                $return_url = $custom_url;
+            }
+        }
+
+        // Prepare database payload for cpappbk_forms
+        $table_forms = $wpdb->prefix . $this->table_items;
+        $form_row_data = array(
+            'form_name'               => $cal_name,
+            'form_structure'          => $form_structure_json,
+            'calendar_language'       => '',
+            'date_format'             => 'mm/dd/yy',
+            'product_name'            => $cal_name,
+            'pay_later_label'         => __( 'Pay later', 'appointment-hour-booking' ),
+            'defaultstatus'           => '',
+            'defaultpaidstatus'       => '',
+            'fp_from_email'           => $from_email,
+            'fp_from_name'            => $from_name,
+            'fp_destination_emails'   => $admin_email,
+            'fp_subject'              => sprintf( __( 'New booking: %s', 'appointment-hour-booking' ), $cal_name ),
+            'fp_inc_additional_info'  => defined( 'CP_APPBOOK_DEFAULT_fp_inc_additional_info' ) ? CP_APPBOOK_DEFAULT_fp_inc_additional_info : 'true',
+            'fp_return_page'          => sanitize_text_field( $return_url ),
+            'fp_message'              => defined( 'CP_APPBOOK_DEFAULT_fp_message' ) ? CP_APPBOOK_DEFAULT_fp_message : "The following booking has been received:\n\n%INFO%",
+            'fp_emailformat'          => defined( 'CP_APPBOOK_DEFAULT_email_format' ) ? CP_APPBOOK_DEFAULT_email_format : 'text',
+            'fp_emailfrommethod'      => 'fixed',
+            'fp_emailtomethod'        => 'fixed',
+            'cu_enable_copy_to_user'  => $send_user_copy,
+            'cu_user_email_field'     => $email_field_name,
+            'cu_subject'              => sprintf( __( 'Booking confirmation — %s', 'appointment-hour-booking' ), $cal_name ),
+            'cu_message'              => defined( 'CP_APPBOOK_DEFAULT_cu_message' ) ? CP_APPBOOK_DEFAULT_cu_message : "Thank you for your booking. Here are your appointment details:\n\n%INFO%",
+            'cu_emailformat'          => defined( 'CP_APPBOOK_DEFAULT_email_format' ) ? CP_APPBOOK_DEFAULT_email_format : 'text',
+            'vs_text_maxapp'          => defined( 'CP_APPBOOK_DEFAULT_vs_text_maxapp' ) ? CP_APPBOOK_DEFAULT_vs_text_maxapp : 'The maximum number of appointments allowed is {0}.',
+            'vs_text_is_required'     => defined( 'CP_APPBOOK_DEFAULT_vs_text_is_required' ) ? CP_APPBOOK_DEFAULT_vs_text_is_required : 'This field is required.',
+            'vs_text_is_email'        => defined( 'CP_APPBOOK_DEFAULT_vs_text_is_email' ) ? CP_APPBOOK_DEFAULT_vs_text_is_email : 'Please enter a valid email address.',
+            'vs_text_datemmddyyyy'    => defined( 'CP_APPBOOK_DEFAULT_vs_text_datemmddyyyy' ) ? CP_APPBOOK_DEFAULT_vs_text_datemmddyyyy : 'Please enter a valid date with this format(mm/dd/yyyy)',
+            'vs_text_dateddmmyyyy'    => defined( 'CP_APPBOOK_DEFAULT_vs_text_dateddmmyyyy' ) ? CP_APPBOOK_DEFAULT_vs_text_dateddmmyyyy : 'Please enter a valid date with this format(dd/mm/yyyy)',
+            'vs_text_number'          => defined( 'CP_APPBOOK_DEFAULT_vs_text_number' ) ? CP_APPBOOK_DEFAULT_vs_text_number : 'Please enter a valid number.',
+            'vs_text_digits'          => defined( 'CP_APPBOOK_DEFAULT_vs_text_digits' ) ? CP_APPBOOK_DEFAULT_vs_text_digits : 'Please enter only digits.',
+            'vs_text_max'             => defined( 'CP_APPBOOK_DEFAULT_vs_text_max' ) ? CP_APPBOOK_DEFAULT_vs_text_max : 'Please enter a value less than or equal to {0}.',
+            'vs_text_min'             => defined( 'CP_APPBOOK_DEFAULT_vs_text_min' ) ? CP_APPBOOK_DEFAULT_vs_text_min : 'Please enter a value greater than or equal to {0}.',
+            'vs_text_pageof'          => 'Page {0} of {0}',
+            'vs_text_submitbtn'       => __( 'Book Now', 'appointment-hour-booking' ),
+            'vs_text_previousbtn'     => __( 'Previous', 'appointment-hour-booking' ),
+            'vs_text_nextbtn'         => __( 'Next', 'appointment-hour-booking' ),
+            'vs_text_quantity'        => __( 'Quantity', 'appointment-hour-booking' ),
+            'vs_text_cancel'          => __( 'Cancel', 'appointment-hour-booking' ),
+            'vs_text_cost'            => __( 'Cost', 'appointment-hour-booking' ),
+            'vs_text_nomore'          => __( 'No more slots available.', 'appointment-hour-booking' ),
+            'vs_text_nmore'           => __( 'Selected time is no longer available. Please select a different time.', 'appointment-hour-booking' ),
+            'rep_enable'              => 'no',
+            'rep_days'                => '1',
+            'rep_hour'                => '0',
+            'rep_emails'              => '',
+            'rep_subject'             => 'Submissions report...',
+            'rep_emailformat'         => 'text',
+            'rep_message'             => 'Attached you will find the data from the form submissions.',
+            'cv_enable_captcha'       => 'false',
+            'cv_width'                => defined( 'CP_APPBOOK_DEFAULT_cv_width' ) ? CP_APPBOOK_DEFAULT_cv_width : '180',
+            'cv_height'               => defined( 'CP_APPBOOK_DEFAULT_cv_height' ) ? CP_APPBOOK_DEFAULT_cv_height : '60',
+            'cv_chars'                => defined( 'CP_APPBOOK_DEFAULT_cv_chars' ) ? CP_APPBOOK_DEFAULT_cv_chars : '5',
+            'cv_font'                 => defined( 'CP_APPBOOK_DEFAULT_cv_font' ) ? CP_APPBOOK_DEFAULT_cv_font : 'font-1.ttf',
+            'cv_min_font_size'        => defined( 'CP_APPBOOK_DEFAULT_cv_min_font_size' ) ? CP_APPBOOK_DEFAULT_cv_min_font_size : '25',
+            'cv_max_font_size'        => defined( 'CP_APPBOOK_DEFAULT_cv_max_font_size' ) ? CP_APPBOOK_DEFAULT_cv_max_font_size : '35',
+            'cv_noise'                => defined( 'CP_APPBOOK_DEFAULT_cv_noise' ) ? CP_APPBOOK_DEFAULT_cv_noise : '200',
+            'cv_noise_length'         => defined( 'CP_APPBOOK_DEFAULT_cv_noise_length' ) ? CP_APPBOOK_DEFAULT_cv_noise_length : '4',
+            'cv_background'           => defined( 'CP_APPBOOK_DEFAULT_cv_background' ) ? CP_APPBOOK_DEFAULT_cv_background : 'ffffff',
+            'cv_border'               => defined( 'CP_APPBOOK_DEFAULT_cv_border' ) ? CP_APPBOOK_DEFAULT_cv_border : '000000',
+            'cv_text_enter_valid_captcha' => defined( 'CP_APPBOOK_DEFAULT_cv_text_enter_valid_captcha' ) ? CP_APPBOOK_DEFAULT_cv_text_enter_valid_captcha : 'Please enter a valid captcha code.',
+        );
+
+        $saved_cal_id = 0;
+        if ( 'update' === $target_mode && $target_cal_id > 0 ) {
+            $exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table_forms} WHERE id = %d", $target_cal_id ) );
+            if ( $exists ) {
+                $ok = $wpdb->update( $table_forms, $form_row_data, array( 'id' => $target_cal_id ) );
+                if ( false === $ok ) {
+                    wp_send_json_error( __( 'Database error while updating the booking calendar.', 'appointment-hour-booking' ) );
+                }
+                $saved_cal_id = $target_cal_id;
+            }
+        }
+
+        if ( $saved_cal_id <= 0 ) {
+            $inserted_ok = $wpdb->insert( $table_forms, $form_row_data );
+            if ( false === $inserted_ok ) {
+                wp_send_json_error( __( 'Database error while creating the booking calendar.', 'appointment-hour-booking' ) );
+            }
+            $saved_cal_id = intval( $wpdb->insert_id );
+        }
+
+        update_option( 'cp_cpappb_quickstart_pending', 'done' );
+        delete_transient( 'cp_cpappb_activation_redirect' );
+
+        wp_send_json_success(
+            array(
+                'cal_id'        => $saved_cal_id,
+                'calendar_name' => $cal_name,
+                'shortcode'     => '[' . $this->shorttag . ' id="' . $saved_cal_id . '"]',
+                'edit_cal_url'  => admin_url( 'admin.php?page=' . $this->menu_parameter . '&cal=' . $saved_cal_id ),
+                'return_url'    => $return_url,
+                'thankyou_page' => $ty_page_info,
+            )
+        );
+    }
+
+    /**
+     * AJAX Handler: Publish the Quick Start Calendar using the built-in publish_on() workflow.
+     */
+    public function handle_quickstart_publish_ajax() {
+        check_ajax_referer( 'cpappb_quickstart_wizard', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        }
+
+        $cal_id = isset( $_POST['cal_id'] ) ? intval( $_POST['cal_id'] ) : 0;
+        if ( $cal_id <= 0 ) {
+            wp_send_json_error( __( 'Invalid calendar ID.', 'appointment-hour-booking' ) );
+        }
+
+        $this->item     = $cal_id;
+        $shortcode      = '[' . $this->shorttag . ' id="' . $cal_id . '"]';
+        $whereto        = isset( $_POST['whereto'] ) ? sanitize_text_field( wp_unslash( $_POST['whereto'] ) ) : '0';
+        $publishpage    = isset( $_POST['publishpage'] ) ? intval( $_POST['publishpage'] ) : 0;
+        $publishpost    = isset( $_POST['publishpost'] ) ? intval( $_POST['publishpost'] ) : 0;
+        $posttitle      = isset( $_POST['posttitle'] ) ? sanitize_text_field( wp_unslash( $_POST['posttitle'] ) ) : __( 'Book an Appointment', 'appointment-hour-booking' );
+        $publishstatus  = ( isset( $_POST['publishstatus'] ) && 'draft' === sanitize_key( wp_unslash( $_POST['publishstatus'] ) ) ) ? 'draft' : 'publish';
+        $insertposition = ( isset( $_POST['insertposition'] ) && 'bottom' === sanitize_key( wp_unslash( $_POST['insertposition'] ) ) ) ? 'bottom' : 'top';
+
+        $this->publish_on( $whereto, $publishpage, $publishpost, $shortcode, $posttitle, $publishstatus, $insertposition );
+
+        if ( empty( $this->wizard_result['success'] ) ) {
+            $err = ! empty( $this->wizard_result['error'] )
+                ? $this->wizard_result['error']
+                : __( 'Could not publish the booking form. Please try again.', 'appointment-hour-booking' );
+            wp_send_json_error( $err );
+        }
+
+        wp_send_json_success( $this->wizard_result );
+    }
+
+    /**
+     * AJAX Handler: Create a Confirmation / Thank You Page and Optionally Save Its URL to the Calendar
+     */
+    public function handle_create_thankyou_page_ajax() {
+        global $wpdb;
+
+        $form_id = isset( $_POST['cal_id'] ) ? intval( $_POST['cal_id'] ) : 0;
+        check_ajax_referer( 'cpappb_actions_admin_form_' . $form_id, 'nonce' );
+
+        if ( ! current_user_can( 'edit_pages' ) || ! $this->check_current_user_access_settings( $form_id ) ) {
+            wp_send_json_error( __( 'You do not have permission to create pages.', 'appointment-hour-booking' ) );
+        }
+
+        $page_title = isset( $_POST['page_title'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['page_title'] ) ) ) : '';
+        if ( '' === $page_title ) {
+            $page_title = __( 'Booking Confirmed — Thank You', 'appointment-hour-booking' );
+        }
+
+        $page_message = isset( $_POST['page_message'] ) ? trim( sanitize_textarea_field( wp_unslash( $_POST['page_message'] ) ) ) : '';
+        if ( '' === $page_message ) {
+            $page_message = __( 'Thank you for your booking! Your appointment request has been received and a confirmation email has been sent to your inbox.', 'appointment-hour-booking' );
+        }
+
+        $requested_status = isset( $_POST['page_status'] ) ? sanitize_key( wp_unslash( $_POST['page_status'] ) ) : 'publish';
+        $post_status      = ( 'publish' === $requested_status && current_user_can( 'publish_pages' ) ) ? 'publish' : 'draft';
+        $include_home_btn = ! empty( $_POST['include_home_btn'] ) && intval( $_POST['include_home_btn'] ) === 1;
+        $save_to_form     = ! empty( $_POST['save_to_form'] ) && intval( $_POST['save_to_form'] ) === 1;
+
+        $use_blocks = ( function_exists( 'use_block_editor_for_post_type' ) && use_block_editor_for_post_type( 'page' ) );
+        $paragraphs = preg_split( '/\r\n|\r|\n/', $page_message );
+        $blocks     = array();
+
+        foreach ( $paragraphs as $para ) {
+            $para = trim( (string) $para );
+            if ( '' === $para ) {
+                continue;
+            }
+            if ( $use_blocks ) {
+                $blocks[] = "<!-- wp:paragraph -->\n<p>" . esc_html( $para ) . "</p>\n<!-- /wp:paragraph -->";
+            } else {
+                $blocks[] = '<p>' . esc_html( $para ) . '</p>';
+            }
+        }
+
+        if ( $include_home_btn ) {
+            $home_link  = esc_url( home_url( '/' ) );
+            $home_label = esc_html__( 'Return to Home', 'appointment-hour-booking' );
+            if ( $use_blocks ) {
+                $blocks[] = "<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button -->\n<div class=\"wp-block-button\"><a class=\"wp-block-button__link wp-element-button\" href=\"" . $home_link . "\">" . $home_label . "</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons -->";
+            } else {
+                $blocks[] = '<p><a class="button" href="' . $home_link . '">' . $home_label . '</a></p>';
+            }
+        }
+
+        $post_content = implode( "\n\n", $blocks );
+
+        $inserted = wp_insert_post(
+            array(
+                'post_title'   => $page_title,
+                'post_type'    => 'page',
+                'post_content' => wp_slash( $post_content ),
+                'post_status'  => $post_status,
+            ),
+            true
+        );
+
+        if ( is_wp_error( $inserted ) || ! $inserted ) {
+            wp_send_json_error(
+                is_wp_error( $inserted )
+                    ? $inserted->get_error_message()
+                    : __( 'Could not create the Thank You page. Please try again.', 'appointment-hour-booking' )
+            );
+        }
+
+        $post_id   = intval( $inserted );
+        $permalink = get_permalink( $post_id );
+        $view_url  = ( 'publish' === $post_status ) ? $permalink : get_preview_post_link( $post_id );
+        $edit_url  = get_edit_post_link( $post_id, 'raw' );
+
+        $saved_to_form = false;
+        if ( $save_to_form && $form_id > 0 && ! empty( $permalink ) ) {
+            $updated = $wpdb->update(
+                $wpdb->prefix . $this->table_items,
+                array( 'fp_return_page' => sanitize_text_field( $permalink ) ),
+                array( 'id' => $form_id ),
+                array( '%s' ),
+                array( '%d' )
+            );
+            $saved_to_form = ( false !== $updated );
+        }
+
+        wp_send_json_success(
+            array(
+                'post_id'       => $post_id,
+                'post_title'    => $page_title,
+                'post_status'   => $post_status,
+                'permalink'     => $permalink,
+                'view_url'      => $view_url,
+                'edit_url'      => $edit_url,
+                'saved_to_form' => $saved_to_form,
+            )
+        );
+    }
+
+    /**
+     * AJAX Handler: Rename a Booking Calendar Form Inline
+     */
+    public function handle_rename_form_ajax() {
+        global $wpdb;
+        check_ajax_referer( 'cpappb_actions_list', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        }
+
+        $form_id   = isset( $_POST['form_id'] ) ? intval( $_POST['form_id'] ) : 0;
+        $form_name = isset( $_POST['form_name'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['form_name'] ) ) ) : '';
+
+        if ( $form_id <= 0 ) {
+            wp_send_json_error( __( 'Invalid calendar ID.', 'appointment-hour-booking' ) );
+        }
+        if ( '' === $form_name ) {
+            wp_send_json_error( __( 'Calendar name cannot be empty.', 'appointment-hour-booking' ) );
+        }
+
+        $updated = $wpdb->update(
+            $wpdb->prefix . 'cpappbk_forms',
+            array( 'form_name' => $form_name ),
+            array( 'id' => $form_id ),
+            array( '%s' ),
+            array( '%d' )
+        );
+
+        if ( false === $updated ) {
+            wp_send_json_error( __( 'Database error while renaming calendar.', 'appointment-hour-booking' ) );
+        }
+
+        wp_send_json_success(
+            array(
+                'id'        => $form_id,
+                'form_name' => $form_name,
+            )
+        );
+    }
+
+    /**
+     * AJAX Handler: Immediately Activate or Deactivate an Add-On
+     */
+    public function handle_toggle_addon_ajax() {
+        check_ajax_referer( 'cpappb_actions_list', 'nonce' );
+
+        if ( ! current_user_can( 'edit_pages' ) && ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        }
+
+        $addon_id = isset( $_POST['addon_id'] ) ? sanitize_text_field( wp_unslash( $_POST['addon_id'] ) ) : '';
+        if ( '' === $addon_id ) {
+            wp_send_json_error( __( 'Invalid add-on identifier.', 'appointment-hour-booking' ) );
+        }
+
+        $enabled = ( isset( $_POST['enabled'] ) && intval( $_POST['enabled'] ) === 1 );
+
+        $active_list = get_option( 'cpappb_addons_active_list', array() );
+        if ( ! is_array( $active_list ) ) {
+            $active_list = array();
+        }
+
+        if ( $enabled ) {
+            if ( ! in_array( $addon_id, $active_list, true ) ) {
+                $active_list[] = $addon_id;
+            }
+        } else {
+            $active_list = array_values( array_diff( $active_list, array( $addon_id ) ) );
+        }
+
+        update_option( 'cpappb_addons_active_list', $active_list );
+
+        wp_send_json_success(
+            array(
+                'addon_id' => $addon_id,
+                'enabled'  => $enabled,
+                'message'  => $enabled
+                    ? __( 'Add-on enabled.', 'appointment-hour-booking' )
+                    : __( 'Add-on disabled.', 'appointment-hour-booking' ),
+            )
+        );
+    }
 
     /**
      * AJAX Handler: Persist AI Reply Assistant Opt-In State (Off / On)

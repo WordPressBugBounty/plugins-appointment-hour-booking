@@ -61,64 +61,76 @@ else
 ?>
 
 
-<h1><?php esc_html_e('Schedule','appointment-hour-booking'); ?> - <?php if ($this->item != 0) echo esc_html($myform[0]->form_name); else echo 'All forms'; ?></h1>
-
-<div class="ahb-buttons-container">
-
-    <?php if (!isset($_GET["calendarview"])) { ?>
-     <input type="button" value="<?php esc_html_e('Change to Schedule Calendar View','appointment-hour-booking'); ?>" class="button button-primary" onclick="document.location='?page=<?php echo esc_attr($this->menu_parameter); ?>&cal=<?php echo intval($this->item); ?>&schedule=1&calendarview=1';" />
-    <?php } else { ?>
-     <input type="button" value="<?php esc_html_e('Change to Schedule List View','appointment-hour-booking'); ?>" class="button button-primary" onclick="document.location='?page=<?php echo esc_attr($this->menu_parameter); ?>&cal=<?php echo intval($this->item); ?>&schedule=1';" />
-	 <input type="button" value="<?php esc_html_e('Customize Contents of this Calendar','appointment-hour-booking'); ?>" class="button" style="margin-left:20px;" onclick="document.location='?page=<?php echo esc_attr($this->menu_parameter); ?>_settings&gotab=schedulecalarea';" />
-    <?php } ?>
-	<a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr;<?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
-	<div class="clear"></div>
+<div class="wrap ahb-admin-wrap">
+<div class="ahb-header">
+    <div class="ahb-header-main">
+        <h1><?php esc_html_e('Schedule','appointment-hour-booking'); ?> &mdash; <?php if ($this->item != 0) echo esc_html($myform[0]->form_name); else echo 'All forms'; ?></h1>
+    </div>
+    <div class="ahb-header-actions">
+        <div class="ahb-segmented">
+            <a href="?page=<?php echo esc_attr($this->menu_parameter); ?>&amp;cal=<?php echo intval($this->item); ?>&amp;schedule=1&amp;calendarview=1" class="<?php echo isset($_GET['calendarview']) ? 'is-active' : ''; ?>"><?php esc_html_e('Calendar View','appointment-hour-booking'); ?></a>
+            <a href="?page=<?php echo esc_attr($this->menu_parameter); ?>&amp;cal=<?php echo intval($this->item); ?>&amp;schedule=1" class="<?php echo !isset($_GET['calendarview']) ? 'is-active' : ''; ?>"><?php esc_html_e('List View','appointment-hour-booking'); ?></a>
+        </div>
+        <?php if (isset($_GET["calendarview"])) { ?>
+            <a href="?page=<?php echo esc_attr($this->menu_parameter); ?>_settings&amp;gotab=schedulecalarea" class="button"><?php esc_html_e('Customize Contents','appointment-hour-booking'); ?></a>
+        <?php } ?>
+        <a href="<?php print esc_attr(admin_url('admin.php?page='.$this->menu_parameter));?>" class="ahb-return-link">&larr; <?php esc_html_e('Return to the calendars list','appointment-hour-booking'); ?></a>
+    </div>
 </div>
 
 <?php if (!isset($_GET["calendarview"])) { ?>
 
 <div class="ahb-section-container">
 	<div class="ahb-section">
-      <form action="admin.php" method="get">
+      <form action="admin.php" method="get" class="ahb-toolbar-form">
         <input type="hidden" name="page" value="<?php echo esc_attr($this->menu_parameter); ?>" />
         <input type="hidden" name="cal" value="<?php echo intval($this->item); ?>" />
         <input type="hidden" name="schedule" value="1" />
-		<nobr><label><?php esc_html_e('From','appointment-hour-booking'); ?>:</label> <input autocomplete="off" type="text" id="dfrom" name="dfrom" value="<?php echo esc_attr($dfrom_formatted); ?>" >&nbsp;&nbsp;</nobr>
-		<nobr><label><?php esc_html_e('To','appointment-hour-booking'); ?>:</label> <input autocomplete="off" type="text" id="dto" name="dto" value="<?php echo esc_attr($dto_formatted); ?>" >&nbsp;&nbsp;</nobr>
-        <nobr><?php esc_html_e('Paid Status','appointment-hour-booking'); ?>: <select id="paid" name="paid">
-         <option value=""><?php esc_html_e('All','appointment-hour-booking'); ?></option>
-         <option value="1" <?php if (!empty($_GET["paid"])) echo ' selected'; ?>><?php esc_html_e('Paid only','appointment-hour-booking'); ?></option>
-      </select></nobr>
-        <nobr><?php esc_html_e('Booking Status','appointment-hour-booking'); ?>: <?php $this->render_status_box('status', (!isset($_GET["status"])?'all':sanitize_text_field($_GET["status"])), true); ?></nobr>
-		<nobr><label><?php esc_html_e('Item','appointment-hour-booking'); ?>:</label> <select id="cal" name="cal">
-          <?php if ($current_user_access) { ?> <option value="0">[<?php esc_html_e('All Items','appointment-hour-booking'); ?>]</option><?php } ?>
-   <?php
-    $myrows = $wpdb->get_results( "SELECT * FROM ".$wpdb->prefix."cpappbk_forms" );  
-    $saved_id = $this->item;
-    foreach ($myrows as $item)
-    {
-        $this->setId($item->id);
-        if ($current_user_access || @in_array($current_user->ID, unserialize($this->get_option("cp_user_access",""))))
-           echo '<option value="'.intval($item->id).'"'.(intval($item->id)==intval($saved_id)?" selected":"").'>'.esc_html($item->form_name).'</option>';
-    }
-    $this->setId($saved_id);
-   ?>
-    </select></nobr>
-       <div style="float:right;margin-top:3px;">
-		<nobr>
-            <input type="submit" name="ds" value="<?php esc_html_e('Filter','appointment-hour-booking'); ?>" class="button-primary button" style="">
-			<input type="submit" name="<?php echo esc_attr($this->prefix); ?>_csv2" value="<?php esc_html_e('Export to CSV','appointment-hour-booking'); ?>" class="button" style="margin-left:10px;">
-		</nobr>
-       </div>
+        <span class="ahb-toolbar-field">
+            <label for="dfrom"><?php esc_html_e('From','appointment-hour-booking'); ?>:</label>
+            <input autocomplete="off" type="text" id="dfrom" name="dfrom" value="<?php echo esc_attr($dfrom_formatted); ?>" size="12" />
+        </span>
+        <span class="ahb-toolbar-field">
+            <label for="dto"><?php esc_html_e('To','appointment-hour-booking'); ?>:</label>
+            <input autocomplete="off" type="text" id="dto" name="dto" value="<?php echo esc_attr($dto_formatted); ?>" size="12" />
+        </span>
+        <span class="ahb-toolbar-field">
+            <label for="paid"><?php esc_html_e('Paid Status','appointment-hour-booking'); ?>:</label>
+            <select id="paid" name="paid">
+                <option value=""><?php esc_html_e('All','appointment-hour-booking'); ?></option>
+                <option value="1" <?php if (!empty($_GET["paid"])) echo ' selected'; ?>><?php esc_html_e('Paid only','appointment-hour-booking'); ?></option>
+            </select>
+        </span>
+        <span class="ahb-toolbar-field">
+            <label for="status"><?php esc_html_e('Booking Status','appointment-hour-booking'); ?>:</label>
+            <?php $this->render_status_box('status', (!isset($_GET["status"])?'all':sanitize_text_field($_GET["status"])), true); ?>
+        </span>
+        <span class="ahb-toolbar-field">
+            <label for="cal"><?php esc_html_e('Item','appointment-hour-booking'); ?>:</label>
+            <select id="cal" name="cal">
+              <?php if ($current_user_access) { ?> <option value="0">[<?php esc_html_e('All Items','appointment-hour-booking'); ?>]</option><?php } ?>
+              <?php
+                $myrows = $wpdb->get_results( "SELECT * FROM ".$wpdb->prefix."cpappbk_forms" );  
+                $saved_id = $this->item;
+                foreach ($myrows as $item)
+                {
+                    $this->setId($item->id);
+                    if ($current_user_access || @in_array($current_user->ID, unserialize($this->get_option("cp_user_access",""))))
+                       echo '<option value="'.intval($item->id).'"'.(intval($item->id)==intval($saved_id)?" selected":"").'>'.esc_html($item->form_name).'</option>';
+                }
+                $this->setId($saved_id);
+              ?>
+            </select>
+        </span>
+        <div class="ahb-toolbar-actions">
+            <input type="submit" name="ds" value="<?php esc_html_e('Filter','appointment-hour-booking'); ?>" class="button button-primary" />
+            <input type="submit" name="<?php echo esc_attr($this->prefix); ?>_csv2" value="<?php esc_html_e('Export to CSV','appointment-hour-booking'); ?>" class="button" />
+        </div>
       </form>
-      <div style="clear:both"></div>
 	</div>
 </div>
 
-
-<br />
-
-<div id="dex_printable_contents">
+<div id="dex_printable_contents" class="ahb-schedule-list-card">
 
  <div class="cpapp_no_wrap">
   <div class="cpappb_field_0 cpappb_field_header"><?php esc_html_e('Date','appointment-hour-booking'); ?></div>
@@ -159,6 +171,7 @@ echo $this->filter_list( array(   // phpcs:ignore WordPress.Security.EscapeOutpu
 
 <div id="cpabc_printable_contents">
 
+<div class="ahb-callout">
 <p>
     <?php 
     echo wp_kses( 
@@ -181,6 +194,7 @@ echo $this->filter_list( array(   // phpcs:ignore WordPress.Security.EscapeOutpu
     ); 
     ?> 
 </p>
+</div>
 <div class="clearer"></div>
 
             <script type="text/javascript">
@@ -232,6 +246,7 @@ echo $this->filter_list( array(   // phpcs:ignore WordPress.Security.EscapeOutpu
 </div>
 
 <?php } ?>
+</div>
 
 <script type="text/javascript">
  function do_dexapp_print()
