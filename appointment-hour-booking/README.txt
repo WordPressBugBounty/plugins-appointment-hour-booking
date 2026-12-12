@@ -4,7 +4,7 @@ Donate link: https://apphourbooking.dwbooster.com/download
 Tags: appointment booking, calendar, booking, appointment, schedule
 Requires at least: 5.3.0
 Tested up to: 7.2
-Stable tag: 1.6.16
+Stable tag: 1.6.17
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -340,7 +340,10 @@ Please note that Pro features are not advertised as part of the free plugin in t
 * Added a Confirmation / Thank You page picker and one-click page creator in Calendar Settings.
 * Hardened booking form CAPTCHA verification to prevent bypassing the CAPTCHA check via forged cookies. Thanks to kta1kri for responsible disclosure.
 
+= 1.6.17 =
+* Hardened permissions verification for sending replies and toggle IA reply
+
 == Upgrade Notice ==
 
-= 1.6.16 =
-* Added native AI & MCP Abilities (WordPress 6.9+ Abilities API), a guided Quick Start Wizard, Confirmation / Thank You page creator, major admin interface modernization, modernized visual form builder, and hardened booking form CAPTCHA verification (thanks to kta1kri for responsible disclosure).
+= 1.6.17 =
+* Hardened permissions verification for sending replies and toggle IA reply

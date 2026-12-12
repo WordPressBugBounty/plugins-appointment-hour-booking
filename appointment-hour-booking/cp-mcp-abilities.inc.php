@@ -649,7 +649,7 @@ if ( ! class_exists( 'CP_AppBooking_MCP_Abilities' ) ) {
             if ( $form_id <= 0 ) {
                 return current_user_can( 'manage_options' );
             }
-            return (bool) $this->plugin->check_current_user_access( $form_id );
+            return (bool) $this->plugin->check_current_user_access_settings( $form_id );
         }
 
         public function perm_write_calendars( $input = null ) {
@@ -658,10 +658,10 @@ if ( ! class_exists( 'CP_AppBooking_MCP_Abilities' ) ) {
             }
             $ids = ( is_array( $input ) && isset( $input['calendar_ids'] ) && is_array( $input['calendar_ids'] ) ) ? $input['calendar_ids'] : array();
             if ( empty( $ids ) ) {
-                return current_user_can( 'manage_options' ) || ! empty( $this->get_accessible_calendar_ids() );
+                return current_user_can( 'manage_options' ) || ! empty( $this->get_writable_calendar_ids() );
             }
             foreach ( $ids as $id ) {
-                if ( ! $this->plugin->check_current_user_access( intval( $id ) ) ) {
+                if ( ! $this->plugin->check_current_user_access_settings( intval( $id ) ) ) {
                     return false;
                 }
             }
@@ -1265,11 +1265,11 @@ if ( ! class_exists( 'CP_AppBooking_MCP_Abilities' ) ) {
 
             $target_cals = array();
             if ( empty( $req_cals ) ) {
-                $target_cals = $this->get_accessible_calendar_ids();
+                $target_cals = $this->get_writable_calendar_ids();
             } else {
                 foreach ( $req_cals as $cid ) {
                     $cid = intval( $cid );
-                    if ( $cid > 0 && $this->plugin->check_current_user_access( $cid ) ) {
+                    if ( $cid > 0 && $this->plugin->check_current_user_access_settings( $cid ) ) {
                         $target_cals[] = $cid;
                     }
                 }
@@ -1337,6 +1337,22 @@ if ( ! class_exists( 'CP_AppBooking_MCP_Abilities' ) ) {
         // =========================================================
         // Internal Helpers
         // =========================================================
+
+        private function get_writable_calendar_ids() {
+            global $wpdb;
+            $table = $wpdb->prefix . $this->plugin->table_items;
+            $ids   = $wpdb->get_col( "SELECT id FROM {$table} ORDER BY id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            $out   = array();
+            if ( is_array( $ids ) ) {
+                foreach ( $ids as $id ) {
+                    $id = intval( $id );
+                    if ( $this->plugin->check_current_user_access_settings( $id ) ) {
+                        $out[] = $id;
+                    }
+                }
+            }
+            return $out;
+        }
 
         private function get_accessible_calendar_ids() {
             global $wpdb;

@@ -1016,7 +1016,7 @@ jQuery(function($) {
                 $('#ahb_qs_saved_msg').text('<?php echo esc_js( __( 'Calendar saved:', 'appointment-hour-booking' ) ); ?> ' + d.calendar_name);
                 if (d.thankyou_page && d.thankyou_page.view_url) {
                     var $tyNote = $('#ahb_qs_saved_ty_note').empty().removeClass('ahb-hidden');
-                    $tyNote.append(document.createTextNode('<?php echo esc_js( __( 'Confirmation page created & linked:', 'appointment-hour-booking' ) ); ?> '));
+                    $tyNote.append(document.createTextNode('<?php echo esc_js( __( 'Confirmation page created and linked:', 'appointment-hour-booking' ) ); ?> '));
                     $tyNote.append($('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', d.thankyou_page.view_url).text(d.thankyou_page.post_title));
                 } else {
                     $('#ahb_qs_saved_ty_note').addClass('ahb-hidden').empty();

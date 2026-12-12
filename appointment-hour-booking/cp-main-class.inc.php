@@ -1960,12 +1960,15 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_pages' ) ) {
             return true;
         }
+        $cal_id = intval( $calid );
+        if ( $cal_id <= 0 || $current_user->ID <= 0 ) {
+            return false;
+        }
         $saved_id = $this->item;
-        $this->setId( $calid );
-        $access_list      = unserialize( $this->get_option( 'cp_user_access', '' ) );
+        $this->setId( $cal_id );
+        $access_list      = @unserialize( $this->get_option( 'cp_user_access', '' ) );
         $settings_allowed = ( $this->get_option( 'cp_user_access_settings', '' ) === 'true' );
         $result = (
-            $current_user->ID > 0 &&
             $settings_allowed &&
             is_array( $access_list ) &&
             in_array( $current_user->ID, $access_list )
@@ -5515,13 +5518,13 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
 
     /**
      * AJAX Handler: Persist AI Reply Assistant Opt-In State (Off / On)
+     * Site-wide option: restricted strictly to Administrators (manage_options).
      */
     public function handle_toggle_ai_reply_ajax() {
         check_ajax_referer( 'cpappb_reply_nonce', 'nonce' );
 
-        $cal_id = isset( $_POST['cal_id'] ) ? intval( $_POST['cal_id'] ) : 0;
-        if ( ! current_user_can( 'edit_pages' ) && ! $this->check_current_user_access( $cal_id ) ) {
-            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Unauthorized access. Only site administrators can change this setting.', 'appointment-hour-booking' ), 403 );
         }
 
         $enabled = ( isset( $_POST['enabled'] ) && intval( $_POST['enabled'] ) === 1 ) ? '1' : '0';
@@ -5532,13 +5535,14 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
 
     /**
      * AJAX Handler: Generate Reply with Free Keyless AI (Pollinations.ai)
+     * Requires full calendar write/settings authorization (excludes read-only cp_user_access members).
      */
     public function handle_generate_ai_reply_ajax() {
         check_ajax_referer( 'cpappb_reply_nonce', 'nonce' );
 
         $cal_id = isset( $_POST['cal_id'] ) ? intval( $_POST['cal_id'] ) : 0;
-        if ( ! current_user_can( 'edit_pages' ) && ! $this->check_current_user_access( $cal_id ) ) {
-            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        if ( ! $this->check_current_user_access_settings( $cal_id ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ), 403 );
         }
 
         if ( get_option( 'cpappb_ai_reply_enabled', '0' ) !== '1' ) {
@@ -5599,57 +5603,90 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
 
     /**
      * AJAX Handler: Send Email Reply & Log it in the Database
+     * Enforces strict calendar write/settings authorization and locks recipient to the booking's stored customer email.
      */
     public function handle_send_reply_ajax() {
         global $wpdb;
         check_ajax_referer( 'cpappb_reply_nonce', 'nonce' );
 
-        $message_id = isset( $_POST['message_id'] ) ? intval( $_POST['message_id'] ) : 0;
-        $to_email   = isset( $_POST['to_email'] ) ? sanitize_email( wp_unslash( $_POST['to_email'] ) ) : '';
-        $subject    = isset( $_POST['subject'] ) ? sanitize_text_field( wp_unslash( $_POST['subject'] ) ) : '';
-        $reply_body = isset( $_POST['reply_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reply_body'] ) ) : '';
+        $message_id   = isset( $_POST['message_id'] ) ? intval( $_POST['message_id'] ) : 0;
+        $requested_to = isset( $_POST['to_email'] ) ? sanitize_email( wp_unslash( $_POST['to_email'] ) ) : '';
+        $subject      = isset( $_POST['subject'] ) ? sanitize_text_field( wp_unslash( $_POST['subject'] ) ) : '';
+        $reply_body   = isset( $_POST['reply_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reply_body'] ) ) : '';
 
-        $msg_row = null;
-        $form_id = 0;
-        if ( $message_id > 0 ) {
-            $msg_row = $wpdb->get_row( $wpdb->prepare(
-                "SELECT * FROM {$wpdb->prefix}cpappbk_messages WHERE id = %d",
-                $message_id
-            ) );
-            if ( $msg_row ) {
-                $form_id = intval( $msg_row->formid );
+        if ( $message_id <= 0 ) {
+            wp_send_json_error( __( 'Invalid booking record.', 'appointment-hour-booking' ), 400 );
+        }
+
+        $msg_row = $wpdb->get_row( $wpdb->prepare(
+            "SELECT * FROM {$wpdb->prefix}cpappbk_messages WHERE id = %d",
+            $message_id
+        ) );
+
+        if ( ! $msg_row ) {
+            wp_send_json_error( __( 'Booking record not found.', 'appointment-hour-booking' ), 404 );
+        }
+
+        $form_id = intval( $msg_row->formid );
+        if ( $form_id <= 0 || ! $this->check_current_user_access_settings( $form_id ) ) {
+            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ), 403 );
+        }
+
+        // Prevent open mail relay: recipient must come from the booking's stored notifyto email
+        if ( $msg_row->notifyto === $this->blocked_by_admin_indicator ) {
+            wp_send_json_error( __( 'Cannot send a reply to an admin-blocked slot.', 'appointment-hour-booking' ), 400 );
+        }
+
+        $allowed_emails = array();
+        foreach ( explode( ',', (string) $msg_row->notifyto ) as $raw_addr ) {
+            $clean_addr = sanitize_email( trim( $raw_addr ) );
+            if ( is_email( $clean_addr ) ) {
+                $allowed_emails[ strtolower( $clean_addr ) ] = $clean_addr;
+            }
+        }
+        // Fallback for legacy bookings where notifyto was empty and customer email appears in the stored submission body
+        if ( empty( $allowed_emails ) && preg_match( '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', (string) $msg_row->data, $em_match ) ) {
+            $fallback_addr = sanitize_email( $em_match[0] );
+            if ( is_email( $fallback_addr ) ) {
+                $allowed_emails[ strtolower( $fallback_addr ) ] = $fallback_addr;
             }
         }
 
-        if ( ! current_user_can( 'edit_pages' ) && ! $this->check_current_user_access( $form_id ) ) {
-            wp_send_json_error( __( 'Unauthorized access.', 'appointment-hour-booking' ) );
+        if ( empty( $allowed_emails ) ) {
+            wp_send_json_error( __( 'This booking does not have a valid customer email address.', 'appointment-hour-booking' ), 400 );
         }
 
-        if ( ! is_email( $to_email ) ) {
-            wp_send_json_error( __( 'Invalid recipient email address.', 'appointment-hour-booking' ) );
+        if ( '' !== $requested_to ) {
+            $req_key = strtolower( $requested_to );
+            if ( ! isset( $allowed_emails[ $req_key ] ) ) {
+                wp_send_json_error( __( 'Recipient email must match the customer email stored on this booking.', 'appointment-hour-booking' ), 403 );
+            }
+            $to_email = $allowed_emails[ $req_key ];
+        } else {
+            $to_email = reset( $allowed_emails );
         }
+
         if ( empty( $subject ) || empty( $reply_body ) ) {
-            wp_send_json_error( __( 'Subject and message body are required.', 'appointment-hour-booking' ) );
+            wp_send_json_error( __( 'Subject and message body are required.', 'appointment-hour-booking' ), 400 );
         }
 
         $from_email = get_option( 'admin_email' );
         $from_name  = get_bloginfo( 'name' );
 
-        if ( $form_id > 0 ) {
-            $this->setId( $form_id );
-            $configured_from = trim( $this->get_option( 'fp_from_email', '' ) );
-            if ( is_email( $configured_from ) ) {
-                $from_email = $configured_from;
-            }
-            $configured_name = trim( $this->get_option( 'fp_from_name', '' ) );
-            if ( ! empty( $configured_name ) ) {
-                $from_name = $configured_name;
-            }
+        $this->setId( $form_id );
+        $configured_from = trim( $this->get_option( 'fp_from_email', '' ) );
+        if ( is_email( $configured_from ) ) {
+            $from_email = $configured_from;
+        }
+        $configured_name = trim( $this->get_option( 'fp_from_name', '' ) );
+        if ( ! empty( $configured_name ) ) {
+            $from_name = $configured_name;
         }
 
-        $headers = array(
+        $safe_from_name = trim( str_replace( array( "\r", "\n", '"' ), '', (string) $from_name ) );
+        $headers        = array(
             'Content-Type: text/plain; charset=UTF-8',
-            'From: "' . $from_name . '" <' . $from_email . '>',
+            'From: "' . $safe_from_name . '" <' . $from_email . '>',
         );
 
         $sent = wp_mail( $to_email, $subject, $reply_body, $headers );
@@ -5659,16 +5696,14 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         }
 
         // Append reply log to the booking record
-        if ( ! empty( $msg_row ) ) {
-            $updated_data = $msg_row->data . "\n--- Replied on " . current_time( 'Y-m-d H:i' ) . " ---\n" . $reply_body . "\n";
-            $wpdb->update(
-                $wpdb->prefix . 'cpappbk_messages',
-                array( 'data' => $updated_data ),
-                array( 'id' => $message_id ),
-                array( '%s' ),
-                array( '%d' )
-            );
-        }
+        $updated_data = $msg_row->data . "\n--- Replied on " . current_time( 'Y-m-d H:i' ) . " ---\n" . $reply_body . "\n";
+        $wpdb->update(
+            $wpdb->prefix . 'cpappbk_messages',
+            array( 'data' => $updated_data ),
+            array( 'id' => $message_id ),
+            array( '%s' ),
+            array( '%d' )
+        );
 
         wp_send_json_success( __( 'Reply sent successfully!', 'appointment-hour-booking' ) );
     }

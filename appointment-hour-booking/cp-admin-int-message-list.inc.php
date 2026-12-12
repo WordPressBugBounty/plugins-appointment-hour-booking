@@ -231,8 +231,10 @@ $events_query = apply_filters( 'cpappb_messages_query', $events_query );
 // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 $events = $wpdb->get_results( $events_query );
 
-$nonce = wp_create_nonce( $booking_nonce_action );
-$reply_nonce = wp_create_nonce( 'cpappb_reply_nonce' );
+$nonce            = wp_create_nonce( $booking_nonce_action );
+$can_reply        = $this->check_current_user_access_settings( $this->item );
+$can_toggle_ai    = current_user_can( 'manage_options' );
+$reply_nonce      = $can_reply ? wp_create_nonce( 'cpappb_reply_nonce' ) : '';
 $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
 
 ?>
@@ -595,7 +597,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                           <?php $this->render_status_box('sb'.intval($events[$i]->id), $status); ?>
                       </div>
                       <div class="row-actions visible">
-                          <?php if ( ! $is_anonymized && $events[$i]->notifyto != $this->blocked_by_admin_indicator ) { ?>
+                          <?php if ( $can_reply && ! $is_anonymized && ! empty( $display_email ) && $events[$i]->notifyto != $this->blocked_by_admin_indicator ) { ?>
                           <span class="reply"><a href="javascript:void(0);"
                               data-id="<?php echo intval($events[$i]->id); ?>"
                               data-email="<?php echo esc_attr($display_email); ?>"
@@ -690,6 +692,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
  });
 </script>
 
+<?php if ( $can_reply ) : ?>
 <!-- AI-Assisted Reply Modal -->
 <div id="cpappb-reply-modal">
     <div class="cpappb-modal-content">
@@ -702,7 +705,7 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
         
         <div class="cpappb-modal-field">
             <label for="cpappb-reply-to"><?php esc_html_e('To:','appointment-hour-booking'); ?></label>
-            <input type="email" id="cpappb-reply-to" />
+            <input type="email" id="cpappb-reply-to" style="background:#f6f7f7;" readonly />
         </div>
 
         <div class="cpappb-modal-field">
@@ -712,11 +715,12 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
 
         <?php
         $ai_gdpr_mode = class_exists( 'CP_AppBooking_GDPR' ) ? CP_AppBooking_GDPR::get_setting( 'ai_gdpr_mode', 'redact' ) : 'redact';
-        if ( $ai_gdpr_mode !== 'block' ) :
+        if ( $ai_gdpr_mode !== 'block' && ( $can_toggle_ai || $ai_reply_enabled ) ) :
         ?>
         <div class="cpappb-ai-box">
             <div class="cpappb-ai-header">
                 <strong style="color:#1d2327;">✨ <?php esc_html_e('AI Reply Assistant','appointment-hour-booking'); ?></strong>
+                <?php if ( $can_toggle_ai ) : ?>
                 <label class="cpappb-ai-toggle-wrap" for="cpappb-ai-toggle">
                     <span id="cpappb-ai-toggle-label"><?php echo $ai_reply_enabled ? esc_html__('On','appointment-hour-booking') : esc_html__('Off','appointment-hour-booking'); ?></span>
                     <span class="cpappb-switch">
@@ -724,6 +728,9 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                         <span class="cpappb-slider"></span>
                     </span>
                 </label>
+                <?php else : ?>
+                <span class="ahb-pill is-approved"><?php esc_html_e('Enabled by Admin','appointment-hour-booking'); ?></span>
+                <?php endif; ?>
             </div>
 
             <p class="cpappb-ai-notice">
@@ -772,6 +779,7 @@ function cp_openReplyModal(link) {
     document.getElementById('cpappb-reply-modal').style.display = 'block';
 }
 
+<?php if ( $can_toggle_ai ) : ?>
 function cp_toggleAiAssistant(checkbox) {
     var enabled = checkbox.checked;
     var controls = document.getElementById('cpappb-ai-controls');
@@ -816,12 +824,14 @@ function cp_toggleAiAssistant(checkbox) {
         status.innerText = '<?php echo esc_js(__('Request failed while saving AI preference.','appointment-hour-booking')); ?>';
     });
 }
+<?php endif; ?>
 
 function cp_generateAiReply() {
     var toggle = document.getElementById('cpappb-ai-toggle');
     var status = document.getElementById('cpappb-reply-status');
+    var aiEnabled = toggle ? toggle.checked : <?php echo $ai_reply_enabled ? 'true' : 'false'; ?>;
 
-    if (!toggle || !toggle.checked) {
+    if (!aiEnabled) {
         status.style.color = '#d63638';
         status.innerText = '<?php echo esc_js(__('Please enable the AI Reply Assistant first.','appointment-hour-booking')); ?>';
         return;
@@ -895,3 +905,4 @@ function cp_sendReplyEmail() {
     });
 }
 </script>
+<?php endif; ?>
