@@ -4,7 +4,7 @@ Donate link: https://apphourbooking.dwbooster.com/download
 Tags: appointment booking, calendar, booking, appointment, schedule
 Requires at least: 5.3.0
 Tested up to: 7.2
-Stable tag: 1.6.17
+Stable tag: 1.6.18
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -245,10 +245,13 @@ Please note that Pro features are not advertised as part of the free plugin in t
 1. Appointment booking form.
 2. Booking orders list.
 3. Managing the Appointment Hour Booking calendar.
-4. Appointment Hour Booking calendar settings.
+4. AI & MCP Abilities.
 5. Integration with the Gutenberg Editor.
 6. Stats - Reports section.
 7. Schedule Calendar view.
+8. Booking forms list.
+9. Quick Start Wizard
+10. GDPR & Privacy Controls
 
 == Changelog ==
 
@@ -343,7 +346,10 @@ Please note that Pro features are not advertised as part of the free plugin in t
 = 1.6.17 =
 * Hardened permissions verification for sending replies and toggle IA reply
 
+= 1.6.18 =
+* Improved inline script data encoding and refined the Booking Orders list layout and field display.
+
 == Upgrade Notice ==
 
-= 1.6.17 =
-* Hardened permissions verification for sending replies and toggle IA reply
+= 1.6.18 =
+* Improved inline script data encoding and refined the Booking Orders list layout and field display.

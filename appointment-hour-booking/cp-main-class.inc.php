@@ -629,6 +629,33 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         $calendar_language = $this->get_option('calendar_language','');
         if ($calendar_language == '') $calendar_language = $this->autodetect_language();
 
+        $fbuilder_config_obj = array(
+            'pub'        => true,
+            'identifier' => '_' . intval( $this->print_counter ),
+            'messages'   => array(
+                'required'     => __( $this->get_option( 'vs_text_is_required', CP_APPBOOK_DEFAULT_vs_text_is_required ), 'appointment-hour-booking' ),
+                'maxapp'       => __( $this->get_option( 'vs_text_maxapp', CP_APPBOOK_DEFAULT_vs_text_maxapp ), 'appointment-hour-booking' ),
+                'language'     => $calendar_language,
+                'date_format'  => $this->get_option( 'date_format', 'mm/dd/yy' ),
+                'email'        => __( $this->get_option( 'vs_text_is_email', CP_APPBOOK_DEFAULT_vs_text_is_email ), 'appointment-hour-booking' ),
+                'datemmddyyyy' => __( $this->get_option( 'vs_text_datemmddyyyy', CP_APPBOOK_DEFAULT_vs_text_datemmddyyyy ), 'appointment-hour-booking' ),
+                'dateddmmyyyy' => __( $this->get_option( 'vs_text_dateddmmyyyy', CP_APPBOOK_DEFAULT_vs_text_dateddmmyyyy ), 'appointment-hour-booking' ),
+                'number'       => __( $this->get_option( 'vs_text_number', CP_APPBOOK_DEFAULT_vs_text_number ), 'appointment-hour-booking' ),
+                'digits'       => __( $this->get_option( 'vs_text_digits', CP_APPBOOK_DEFAULT_vs_text_digits ), 'appointment-hour-booking' ),
+                'max'          => __( $this->get_option( 'vs_text_max', CP_APPBOOK_DEFAULT_vs_text_max ), 'appointment-hour-booking' ),
+                'min'          => __( $this->get_option( 'vs_text_min', CP_APPBOOK_DEFAULT_vs_text_min ), 'appointment-hour-booking' ),
+                'maxlength'    => __( 'Please enter no more than {0} characters.', 'appointment-hour-booking' ),
+                'minlength'    => __( 'Please enter at least {0} characters.', 'appointment-hour-booking' ),
+                'previous'     => $previous_label,
+                'next'         => $next_label,
+                'pageof'       => $pageof_label,
+            ),
+        );
+
+        $fbuilder_config_payload = array(
+            'obj' => wp_json_encode( $fbuilder_config_obj ),
+        );
+
         if (CP_APPBOOK_DEFER_SCRIPTS_LOADING)
         {
             wp_enqueue_style('cpapp-calendarstyle', plugins_url('css/cupertino/calendar.css', __FILE__));
@@ -685,26 +712,11 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
 
             wp_enqueue_script( $this->prefix.'_customjs', $this->fixurl($this->get_site_url( false ),'cp_cpappb_resources=customjs&cal='.$this->item.'&nc=1'),array($this->prefix.'_builder_script'));
 
-            wp_localize_script($this->prefix.'_builder_script', $this->prefix.'_fbuilder_config'.('_'.$this->print_counter), array('obj' =>
-            '{"pub":true,"identifier":"'.('_'.$this->print_counter).'","messages": {
-            	                	"required": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_is_required', CP_APPBOOK_DEFAULT_vs_text_is_required),'appointment-hour-booking')).'",
-                                    "maxapp": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_maxapp', CP_APPBOOK_DEFAULT_vs_text_maxapp),'appointment-hour-booking')).'",
-                                    "language": "'.str_replace(array('"'),array('\\"'),$calendar_language).'",
-                                    "date_format": "'.str_replace(array('"'),array('\\"'),$this->get_option('date_format', 'mm/dd/yy')).'",
-            	                	"email": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_is_email', CP_APPBOOK_DEFAULT_vs_text_is_email),'appointment-hour-booking')).'",
-            	                	"datemmddyyyy": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_datemmddyyyy', CP_APPBOOK_DEFAULT_vs_text_datemmddyyyy),'appointment-hour-booking')).'",
-            	                	"dateddmmyyyy": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_dateddmmyyyy', CP_APPBOOK_DEFAULT_vs_text_dateddmmyyyy),'appointment-hour-booking')).'",
-            	                	"number": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_number', CP_APPBOOK_DEFAULT_vs_text_number),'appointment-hour-booking')).'",
-            	                	"digits": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_digits', CP_APPBOOK_DEFAULT_vs_text_digits),'appointment-hour-booking')).'",
-            	                	"max": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_max', CP_APPBOOK_DEFAULT_vs_text_max),'appointment-hour-booking')).'",
-            	                	"min": "'.str_replace(array('"'),array('\\"'),__($this->get_option('vs_text_min', CP_APPBOOK_DEFAULT_vs_text_min),'appointment-hour-booking')).'",
-                                    "maxlength": "'.str_replace(array('"'),array('\\"'),__('Please enter no more than {0} characters.','appointment-hour-booking')).'",
-                                    "minlength": "'.str_replace(array('"'),array('\\"'),__('Please enter at least {0} characters.','appointment-hour-booking')).'",
-    	                    	    "previous": "'.str_replace(array('"'),array('\\"'),$previous_label).'",
-    	                    	    "next": "'.str_replace(array('"'),array('\\"'),$next_label).'",
-    	                    	    "pageof": "'.str_replace(array('"'),array('\\"'),$pageof_label).'"
-            	                }}'
-            ));
+            wp_localize_script(
+                $this->prefix . '_builder_script',
+                $this->prefix . '_fbuilder_config_' . intval( $this->print_counter ),
+                $fbuilder_config_payload
+            );
         }
         else
         {
@@ -812,8 +824,7 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                  <?php if ($calendar_language != '' && file_exists(dirname( __FILE__ ).'/js/languages/jquery.ui.datepicker-'.$calendar_language.'.js')) { ?><?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Fallback alternative if wp_head() or wp_footer() are missing from the theme. ?><script type='text/javascript' src='<?php echo esc_attr(plugins_url('js/languages/jquery.ui.datepicker-'.$calendar_language.'.js', __FILE__)); ?>'></script><?php } ?>
                  <script type='text/javascript'>
                  /* <![CDATA[ */
-                 var <?php echo esc_html($this->prefix); ?>_fbuilder_config<?php echo esc_html('_'.$this->print_counter); ?> = {"obj":"{\"pub\":true,\"identifier\":\"<?php echo esc_html('_'.$this->print_counter); ?>\",\"messages\": {\n    \t                \t\"required\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_is_required', CP_APPBOOK_DEFAULT_vs_text_is_required));?>\",\"maxapp\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_maxapp', CP_APPBOOK_DEFAULT_vs_text_maxapp));?>\",\"language\": \"<?php echo str_replace(array('"'),array('\\"'),$calendar_language);?>\",\"date_format\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('date_format', 'mm/dd/yy'));?>\",\n    \t                \t\"email\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_is_email', CP_APPBOOK_DEFAULT_vs_text_is_email));?>\",\n    \t                \t\"datemmddyyyy\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_datemmddyyyy', CP_APPBOOK_DEFAULT_vs_text_datemmddyyyy));?>\",\n    \t                \t\"dateddmmyyyy\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_dateddmmyyyy', CP_APPBOOK_DEFAULT_vs_text_dateddmmyyyy));?>\",\n    \t                \t\"number\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_number', CP_APPBOOK_DEFAULT_vs_text_number));?>\",\n    \t                \t\"digits\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_digits', CP_APPBOOK_DEFAULT_vs_text_digits));?>\",\n    \t                \t\"max\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_max', CP_APPBOOK_DEFAULT_vs_text_max));?>\",\n    \t                \t\"min\": \"<?php echo str_replace(array('"'),array('\\"'),$this->get_option('vs_text_min', CP_APPBOOK_DEFAULT_vs_text_min));?>\",\"previous\": \"<?php echo str_replace(array('"'),array('\\"'),$previous_label); ?>\",\"next\": \"<?php echo str_replace(array('"'),array('\\"'),$next_label); // phpcs:ignore WordPress.Security.EscapeOutput
-                 ?>\"\n    \t                }}"};
+                 var <?php echo esc_html( $this->prefix ); ?>_fbuilder_config_<?php echo intval( $this->print_counter ); ?> = <?php echo wp_json_encode( $fbuilder_config_payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); // phpcs:ignore WordPress.Security.EscapeOutput ?>;
                  /* ]]> */
                  </script>
                  <?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Fallback alternative if wp_head() or wp_footer() are missing from the theme. ?><script type='text/javascript' src='<?php echo esc_attr($this->fixurl($this->get_site_url( false ) ,'cp_cpappb_resources=public')); ?>'></script>

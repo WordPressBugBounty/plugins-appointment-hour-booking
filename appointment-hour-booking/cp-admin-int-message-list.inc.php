@@ -544,39 +544,107 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                     <th scope="row" class="check-column"><input type="checkbox" name="c<?php echo intval($i); ?>" value="<?php echo intval($events[$i]->id); ?>" /></th>
                     <td><?php echo intval($events[$i]->id); ?></td>
                     <td><?php echo esc_html($this->format_date(substr($events[$i]->time,0,16)).gmdate(" H:i",strtotime($events[$i]->time))); ?></td>
-                    <td><?php if ( $is_anonymized ) : ?><span class="ahb-pill is-anonymized" title="<?php echo esc_attr( $posted_data['gdpr_anonymized'] ); ?>"><span class="dashicons dashicons-lock" aria-hidden="true" style="font-size:13px;width:13px;height:13px;line-height:1;"></span><?php esc_html_e('Anonymized', 'appointment-hour-booking'); ?></span><?php else : ?><a href="mailto:<?php echo esc_attr(sanitize_email($events[$i]->notifyto)); ?>"><?php echo esc_html(sanitize_email($events[$i]->notifyto)); ?></a><?php endif; ?></td>
+                    <td><?php if ( $is_anonymized ) : ?><span class="ahb-pill is-anonymized" title="<?php echo esc_attr( $posted_data['gdpr_anonymized'] ); ?>"><span class="dashicons dashicons-lock" aria-hidden="true" style="font-size:13px;width:13px;height:13px;line-height:1;"></span><?php esc_html_e('Anonymized', 'appointment-hour-booking'); ?></span><?php elseif ( ! empty( $display_email ) ) : ?><a href="mailto:<?php echo esc_attr( $display_email ); ?>"><?php echo esc_html( $display_email ); ?></a><?php endif; ?></td>
                     <td class="ahbmessage">
                       <div class="ahbmessagemw">
                         <?php
-                        if ( $cancelled && $cancelled != count( $posted_data["apps"] ) ) echo '<div class="notice notice-warning inline"><p><strong>* '.esc_html(__('Contains','appointment-hour-booking')).' '.esc_html($cancelled).' '.esc_html(__('non-approved or cancelled dates','appointment-hour-booking')).'. <a href="?page='.esc_attr($this->menu_parameter).'&cal='.intval($this->item).'&schedule=1">'.esc_html(__('See details in schedule','appointment-hour-booking')).'</a>.</strong></p></div>';
-                        
-                        $data = str_replace("\n","<br />",str_replace('<','&lt;',$events[$i]->data));
-                        foreach ($posted_data as $item => $value)
-                            if (strpos($item,"_url") && $value != '') {
-                                $data = str_replace ($posted_data[str_replace("_url","",$item)],'<a href="'.$value[0].'" target="_blank">'.$posted_data[str_replace("_url","",$item)].'</a><br />',$data);
-                            }
-                        $data = str_replace("&lt;img ","<img ", $data);
-                        echo '<div class="ahb-appointment-header">'; // style="display:none"
-                        $data = str_replace('<br /><br />', '</div><div>',$this->filter_allowed_tags(apply_filters( 'cpappb_booking_orders_item', $data, $posted_data ))); 
-
-                        $appts = "";
-
-                        for($k=0; $k<count($posted_data["apps"]); $k++) {
-                            $app = $posted_data["apps"][$k];
-                            $appts .=   '<div class="ahb-appointment-badge">' .
-                                           '<span class="dashicons dashicons-clock"></span>' .
-                                           '<span class="ahb-time">'.$this->format_date($app["date"]).' '.esc_html($app["slot"]).(isset($app["quant"]) && $app["quant"]>1?' ('.$app["quant"].')':'').'</span>' .
-                                           '<span class="ahb-service">'.esc_html($app["service"]).'</span>' .
-                                       '</div>';
+                        if ( $cancelled && $cancelled != count( $posted_data['apps'] ) ) {
+                            echo '<div class="notice notice-warning inline"><p><strong>* ' . esc_html__( 'Contains', 'appointment-hour-booking' ) . ' ' . esc_html( $cancelled ) . ' ' . esc_html__( 'non-approved or cancelled dates', 'appointment-hour-booking' ) . '. <a href="?page=' . esc_attr( $this->menu_parameter ) . '&cal=' . intval( $this->item ) . '&schedule=1">' . esc_html__( 'See details in schedule', 'appointment-hour-booking' ) . '</a>.</strong></p></div>';
                         }
 
-                        
-                        echo $appts.'</div><div style="display:none">'.$data; // phpcs:ignore WordPress.Security.EscapeOutput
-                        echo '</div>';
-                        
-                        
+                        $appts = '';
+                        for ( $k = 0; $k < count( $posted_data['apps'] ); $k++ ) {
+                            $app    = $posted_data['apps'][ $k ];
+                            $appts .= '<div class="ahb-appointment-badge">'
+                                    . '<span class="dashicons dashicons-clock"></span>'
+                                    . '<span class="ahb-time">' . esc_html( $this->format_date( $app['date'] ) ) . ' ' . esc_html( $app['slot'] ) . ( isset( $app['quant'] ) && $app['quant'] > 1 ? ' (' . intval( $app['quant'] ) . ')' : '' ) . '</span>'
+                                    . '<span class="ahb-service">' . esc_html( $app['service'] ) . '</span>'
+                                    . '</div>';
+                        }
+
+                        // Normalize line endings and strip the duplicate "Appointments:\n - ..." block already rendered as badges
+                        $raw_text = str_replace( array( "\r\n", "\r" ), "\n", (string) $events[ $i ]->data );
+                        if ( '' !== $appts ) {
+                            $raw_text = preg_replace( '/(?:^|\n)[^\n:]+:\n(?: - [^\n]*(?:\n|$))+/u', "\n", $raw_text, 1 );
+                        }
+                        $raw_text = trim( $raw_text );
+
+                        $data = str_replace( "\n", '<br />', str_replace( '<', '&lt;', $raw_text ) );
+                        foreach ( $posted_data as $item => $value ) {
+                            if ( strpos( $item, '_url' ) && $value != '' ) {
+                                $field_key = str_replace( '_url', '', $item );
+                                if ( ! empty( $posted_data[ $field_key ] ) && is_string( $posted_data[ $field_key ] ) && is_array( $value ) && ! empty( $value[0] ) ) {
+                                    $search_label = str_replace( '<', '&lt;', $posted_data[ $field_key ] );
+                                    $data         = str_replace(
+                                        $search_label,
+                                        '<a href="' . esc_url( $value[0] ) . '" target="_blank">' . esc_html( $posted_data[ $field_key ] ) . '</a><br />',
+                                        $data
+                                    );
+                                }
+                            }
+                        }
+                        $data = str_replace( '&lt;img ', '<img ', $data );
+                        $data = $this->filter_allowed_tags( apply_filters( 'cpappb_booking_orders_item', $data, $posted_data ) );
+
+                        if ( '' !== $appts ) {
+                            echo '<div class="ahb-appointment-header">' . $appts . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+                        }
+
+                        if ( '' !== trim( $data ) ) {
+                            $chunks        = preg_split( '/(?:<br\s*\/?>\s*){2,}/i', $data );
+                            $fields_html   = '';
+                            $extras_html   = '';
+                            $blocked_html  = '';
+
+                            foreach ( $chunks as $chunk ) {
+                                $chunk = trim( $chunk );
+                                $chunk = preg_replace( '/^(?:<br\s*\/?>\s*)+|(?:<br\s*\/?>\s*)+$/i', '', $chunk );
+                                if ( '' === $chunk ) {
+                                    continue;
+                                }
+
+                                // Highlight "BLOCKED BY ADMIN" notice
+                                if ( 0 === strcasecmp( wp_strip_all_tags( $chunk ), __( 'BLOCKED BY ADMIN', 'appointment-hour-booking' ) ) || 0 === strcasecmp( wp_strip_all_tags( $chunk ), 'BLOCKED BY ADMIN' ) ) {
+                                    $blocked_html .= '<div class="ahb-order-blocked-badge">' . esc_html( wp_strip_all_tags( $chunk ) ) . '</div>';
+                                    continue;
+                                }
+
+                                // Style admin reply logs distinctly
+                                if ( preg_match( '/^---\s*Replied on\s+(.+?)\s*---\s*(?:<br\s*\/?>\s*)?(.*)$/is', $chunk, $reply_match ) ) {
+                                    $extras_html .= '<div class="ahb-order-reply-log">'
+                                                  . '<div class="ahb-order-reply-meta">' . esc_html( sprintf( __( 'Replied on %s', 'appointment-hour-booking' ), trim( wp_strip_all_tags( $reply_match[1] ) ) ) ) . '</div>'
+                                                  . '<div>' . trim( $reply_match[2] ) . '</div>'
+                                                  . '</div>';
+                                    continue;
+                                }
+
+                                // Split standard "Field Label: Value" lines into a clean 2-column grid
+                                if ( preg_match( '/^([^:<]{1,80}):+\s*(.+)$/s', $chunk, $kv_match ) ) {
+                                    $field_label = rtrim( trim( $kv_match[1] ), ':' );
+                                    $field_val   = ltrim( trim( $kv_match[2] ), ': ' );
+                                    $fields_html .= '<div class="ahb-order-field-label">' . $field_label . '</div>'
+                                                  . '<div class="ahb-order-field-value">' . $field_val . '</div>';
+                                } else {
+                                    $fields_html .= '<div class="ahb-order-field-full">' . $chunk . '</div>';
+                                }
+                            }
+
+                            if ( '' !== $blocked_html || '' !== $fields_html || '' !== $extras_html ) {
+                                echo '<div class="ahb-order-details">'; // phpcs:ignore WordPress.Security.EscapeOutput
+                                if ( '' !== $blocked_html ) {
+                                    echo $blocked_html; // phpcs:ignore WordPress.Security.EscapeOutput
+                                }
+                                if ( '' !== $fields_html ) {
+                                    echo '<div class="ahb-order-fields">' . $fields_html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+                                }
+                                if ( '' !== $extras_html ) {
+                                    echo $extras_html; // phpcs:ignore WordPress.Security.EscapeOutput
+                                }
+                                echo '</div>';
+                            }
+                        }
                         ?>
-                       </div>
+                      </div>
                     </td>
                     <td align="center" class="ahb-col-paid">
                         <?php 
