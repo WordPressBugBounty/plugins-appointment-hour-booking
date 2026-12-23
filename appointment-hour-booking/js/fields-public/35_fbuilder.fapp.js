@@ -89,6 +89,26 @@ $.extend(
 		availableSlotsByService:[],	
 		slotsDate:[],
 		allowTZCache:true,
+		init:function()
+		{
+		    this.cacheArr = new Array();
+		    this.usedSlots = new Array();
+		    this.allUsedSlots = new Array();
+		    this.htmlUsedSlots = new Array();
+		    this.slotsDate = [];
+		    this.availableSlotsByService = [];
+		    this.arr = new Array();
+		    this.pctByDay = new Array();
+		    this.tzCache = [];
+		    this.loadOK = false;
+		    this.ignoreUsedSlots = false;
+		    this.extras = 0;
+		    this.sub_cost = 0;
+		    this.percent = 0;
+		    this.getMinDate = "";
+		    this.getMaxDate = "";
+		    this.getD = $.fbuilder.nDate();
+		},
 		getSplittedSlots:function(d,s)
 		{	
 		    function splitSlots (a,serviceindex) {
@@ -606,7 +626,12 @@ $.extend(
 		    	                        var hasSlotInfo = (typeof compactUsedSlots[i].e !== 'undefined');
 		    	                        var safeSlotTitle = hasSlotInfo ? 'title="'+$.fbuilder.htmlEncode($.fbuilder.strip_tags(String(compactUsedSlots[i].e)))+'"' : '';
 		    	                        var safeSlotInfo = hasSlotInfo ? '<div class="ahbmoreinfo">'+$.fbuilder.sanitizeHtml(String(compactUsedSlots[i].e))+'</div>' : '';
-		    	                        compactUsedSlots[i].html = '<div s="'+s+'" h1="'+compactUsedSlots[i].h1+'" m1="'+compactUsedSlots[i].m1+'" h2="'+compactUsedSlots[i].h2+'" m2="'+compactUsedSlots[i].m2+'" style="'+(!me.usedSlotsCheckbox?"display:none":"")+'" class="htmlUsed  '+safeSlotClass+'"><a '+safeSlotTitle+'>'+me.formatString(compactUsedSlots[i],false,me.tzf(d))+'</a>'+safeSlotInfo+'</div>';
+		    	                        var safeS = parseInt(s, 10) || 0;
+		    	                        var safeH1 = parseInt(compactUsedSlots[i].h1, 10) || 0;
+		    	                        var safeM1 = parseInt(compactUsedSlots[i].m1, 10) || 0;
+		    	                        var safeH2 = parseInt(compactUsedSlots[i].h2, 10) || 0;
+		    	                        var safeM2 = parseInt(compactUsedSlots[i].m2, 10) || 0;
+		    	                        compactUsedSlots[i].html = '<div s="'+safeS+'" h1="'+safeH1+'" m1="'+safeM1+'" h2="'+safeH2+'" m2="'+safeM2+'" style="'+(!me.usedSlotsCheckbox?"display:none":"")+'" class="htmlUsed  '+safeSlotClass+'"><a '+safeSlotTitle+'>'+me.formatString(compactUsedSlots[i],false,me.tzf(d))+'</a>'+safeSlotInfo+'</div>';
 		    	                    }
 		    	                    compactUsedSlots[i].availableslot = false;
 		    	                    htmlSlots[htmlSlots.length] = compactUsedSlots[i];
@@ -629,8 +654,9 @@ $.extend(
 		  	  	st += me.pb;
 		  	  	while (st + duration + me.pa <=et  && st < 24 * 60)
 		  	  	{ 
-		  	  	    html = "<div class=\"availableslot\"><a  s=\""+s+"\" d=\""+arr[i].day+"\" h1=\""+Math.floor((st)/60)+"\" m1=\""+((st)%60)+"\" h2=\""+Math.floor((st+duration)/60)+"\" m2=\""+((st+duration)%60)+"\">"+me.formatString({st:st,et:st+duration},false,me.tzf(d))+((typeof cp_hourbk_cmpublic !== 'undefined')?"<span class=\"ahb_slot_availability\"><span class=\"p\">ahbslotavailabilityP</span><span class=\"t\">ahbslotavailabilityT</span></span>":"")+"</a></div>";
-		  	  	    htmlSlots[htmlSlots.length] = {availableslot:true,st:st,serviceindex:s,h1:Math.floor((st)/60),m1:((st)%60),h2:Math.floor((st+duration)/60),m2:((st+duration)%60),html:html,t:$.datepicker.parseDate("yy-mm-dd",arr[i].day).getTime()+st*60*1000};
+		  	  	    var safeDay = /^\d{4}-\d{2}-\d{2}$/.test(String(arr[i].day || '')) ? String(arr[i].day) : String(d || '');
+		  	  	    html = "<div class=\"availableslot\"><a  s=\""+(parseInt(s, 10) || 0)+"\" d=\""+$.fbuilder.htmlEncode(safeDay)+"\" h1=\""+Math.floor((st)/60)+"\" m1=\""+((st)%60)+"\" h2=\""+Math.floor((st+duration)/60)+"\" m2=\""+((st+duration)%60)+"\">"+me.formatString({st:st,et:st+duration},false,me.tzf(d))+((typeof cp_hourbk_cmpublic !== 'undefined')?"<span class=\"ahb_slot_availability\"><span class=\"p\">ahbslotavailabilityP</span><span class=\"t\">ahbslotavailabilityT</span></span>":"")+"</a></div>";
+		  	  	    htmlSlots[htmlSlots.length] = {availableslot:true,st:st,serviceindex:s,h1:Math.floor((st)/60),m1:((st)%60),h2:Math.floor((st+duration)/60),m2:((st+duration)%60),html:html,t:$.datepicker.parseDate("yy-mm-dd",safeDay).getTime()+st*60*1000};
 		  	  	    if (!me.bSlotsCheckbox)
 		  	  	        st += me.bduration;
 		  	  	    else    

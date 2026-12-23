@@ -629,9 +629,68 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         $calendar_language = $this->get_option('calendar_language','');
         if ($calendar_language == '') $calendar_language = $this->autodetect_language();
 
+        // START:: prepare trusted form definition before localizing scripts
+        $raw_form_str = str_replace("\r"," ",str_replace("\n"," ",$this->cleanJSON($this->translate_json($this->get_option('form_structure', CP_APPBOOK_DEFAULT_form_structure)))));
+
+        $form_data = json_decode( $raw_form_str );
+        if( is_null( $form_data ) ){
+        	$json = new JSON;
+        	$form_data = $json->unserialize( $raw_form_str );
+        }
+
+        if( !is_null( $form_data ) )
+        {
+        	if( !empty( $form_data[ 0 ] ) )
+        	{
+        		foreach( $form_data[ 0 ] as $key => $object )
+        		{
+        			if ($object->ftype == 'fcheck' || $object->ftype == 'fradio' || $object->ftype == 'fdropdown')
+        			{
+        			    for($ki=0; $ki<count($object->choicesVal); $ki++)
+        			        $object->choicesVal[$ki] = str_replace('@', CP_APPBOOK_REP_ARR, $object->choicesVal[$ki]);
+        			    $form_data[ 0 ][ $key ] = $object;
+        				$raw_form_str = wp_json_encode( $form_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+        			}
+                    else if ($object->ftype == 'fapp')
+                    {
+                        $object->csslayout = trim( preg_replace( '/[^a-zA-Z0-9_\-\s]/', '', (string) apply_filters( 'ahb_csslayout', $object->csslayout, $this->item ) ) );
+                        $form_data[ 0 ][ $key ] = $object;
+                    }
+
+                    if (defined('CPAPPHOURBK_BLOCK_TIMES'))
+                    {
+                        if ($object->ftype != 'fapp')
+                        {
+                            $object->csslayout = 'donotdisplayfield';
+                            if (property_exists($object, 'required') && $object->required)
+                                $object->required = false;
+                            if (!empty($object->minlength))
+                                $object->minlength = '';
+                            if (!empty($object->maxlength))
+                                $object->maxlength = '';
+                            if (property_exists($object, 'equalTo') && $object->equalTo)
+                                $object->equalTo = '';
+                            $object->ftype = 'ftext';
+                        }
+                        else
+                        {
+                            $object->maxNumberOfApp = 9999;
+                            $object->showQuantity = 1;
+                        }
+                        $form_data[ 0 ][ $key ] = $object;
+                    }
+                    $raw_form_str = wp_json_encode( $form_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+        		}
+        	}
+        }
+
+        $trusted_form_json = (string) $raw_form_str;
+        $render_token      = wp_generate_password( 24, false, false );
+
         $fbuilder_config_obj = array(
             'pub'        => true,
             'identifier' => '_' . intval( $this->print_counter ),
+            'token'      => $render_token,
             'messages'   => array(
                 'required'     => __( $this->get_option( 'vs_text_is_required', CP_APPBOOK_DEFAULT_vs_text_is_required ), 'appointment-hour-booking' ),
                 'maxapp'       => __( $this->get_option( 'vs_text_maxapp', CP_APPBOOK_DEFAULT_vs_text_maxapp ), 'appointment-hour-booking' ),
@@ -653,7 +712,8 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         );
 
         $fbuilder_config_payload = array(
-            'obj' => wp_json_encode( $fbuilder_config_obj ),
+            'obj'            => wp_json_encode( $fbuilder_config_obj ),
+            'form_structure' => $trusted_form_json,
         );
 
         if (CP_APPBOOK_DEFER_SCRIPTS_LOADING)
@@ -730,60 +790,8 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
         $button_label = $this->get_option('vs_text_submitbtn', 'Submit');
         $button_label = ($button_label==''?'Submit':$button_label);
 
-
-        // START:: code to load form settings
-        $raw_form_str = str_replace("\r"," ",str_replace("\n"," ",$this->cleanJSON($this->translate_json($this->get_option('form_structure', CP_APPBOOK_DEFAULT_form_structure)))));
-
-        $form_data = json_decode( $raw_form_str );
-        if( is_null( $form_data ) ){
-        	$json = new JSON;
-        	$form_data = $json->unserialize( $raw_form_str );
-        }
-
         if( !is_null( $form_data ) )
         {
-        	if( !empty( $form_data[ 0 ] ) )
-        	{
-        		foreach( $form_data[ 0 ] as $key => $object )
-        		{
-        			if ($object->ftype == 'fcheck' || $object->ftype == 'fradio' || $object->ftype == 'fdropdown')
-        			{
-        			    for($ki=0; $ki<count($object->choicesVal); $ki++)
-        			        $object->choicesVal[$ki] = str_replace('@', CP_APPBOOK_REP_ARR, $object->choicesVal[$ki]);
-        			    $form_data[ 0 ][ $key ] = $object;
-        				$raw_form_str = json_encode( $form_data );
-        			}
-                    else if ($object->ftype == 'fapp')
-                    {
-                        $object->csslayout = apply_filters ('ahb_csslayout', $object->csslayout, $this->item);
-                    }
-
-                    if (defined('CPAPPHOURBK_BLOCK_TIMES'))
-                    {
-                        if ($object->ftype != 'fapp')
-                        {
-                            $object->csslayout = 'donotdisplayfield';
-                            if (property_exists($object, 'required') && $object->required)
-                                $object->required = false;
-                            if (!empty($object->minlength))
-                                $object->minlength = '';
-                            if (!empty($object->maxlength))
-                                $object->maxlength = '';
-                            if (property_exists($object, 'equalTo') && $object->equalTo)
-                                $object->equalTo = '';
-                            $object->ftype = 'ftext';
-                        }
-                        else
-                        {
-                            $object->maxNumberOfApp = 9999;
-                            $object->showQuantity = 1;
-                        }
-                        $form_data[ 0 ][ $key ] = $object;
-                        //$raw_form_str = json_encode( $form_data );
-                    }
-                    $raw_form_str = json_encode( $form_data );
-        		}
-        	}
             $form_template = '';
         	if( isset( $form_data[ 1 ] ) && isset( $form_data[ 1 ][ 0 ] ) && isset( $form_data[ 1 ][ 0 ]->formtemplate ) )
         	{
@@ -798,11 +806,26 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             }             
         }
 
-        $raw_form_str = str_replace('"','&quot;',esc_attr($raw_form_str));
+        $raw_form_str = htmlspecialchars( $trusted_form_json, ENT_QUOTES, 'UTF-8', true );
         // END:: code to load form settings
 
         if (!defined('CP_AUTH_INCLUDE')) define('CP_AUTH_INCLUDE',true);
+        ob_start();
         @include dirname( __FILE__ ) . '/cp-public-int.inc.php';
+        $public_form_html = ob_get_clean();
+        $token_attr       = ' data-ahb-token="' . esc_attr( $render_token ) . '"';
+        $replaced_count   = 0;
+        $public_form_html = preg_replace(
+            '/(<form\b[^>]*\bid=["\']cp_appbooking_pform_' . intval( $this->print_counter ) . '["\'])/i',
+            '$1' . $token_attr,
+            $public_form_html,
+            1,
+            $replaced_count
+        );
+        if ( 0 === $replaced_count ) {
+            $public_form_html = preg_replace( '/<form\b/i', '<form' . $token_attr, $public_form_html, 1 );
+        }
+        echo $public_form_html; // phpcs:ignore WordPress.Security.EscapeOutput
         if (!CP_APPBOOK_DEFER_SCRIPTS_LOADING)
         {
             $prefix_ui = '';
@@ -2301,9 +2324,17 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
             exit;
     	}
 
+        $sanitize_plain = function( $val ) use ( &$sanitize_plain ) {
+            if ( is_array( $val ) ) {
+                return array_map( $sanitize_plain, $val );
+            }
+            return sanitize_textarea_field( (string) $val );
+        };
+
         $posted_items = array();
-        foreach ($_POST as $item => $value)
-            $posted_items[sanitize_key($item)] = $this->sanitize( is_array($value) ? $value : stripcslashes($value) );
+        foreach ( $_POST as $item => $value ) {
+            $posted_items[ sanitize_key( $item ) ] = $sanitize_plain( wp_unslash( $value ) );
+        }
 
         if (isset($_GET["blocktimes"]) && $is_admin_booking && current_user_can('edit_posts'))
             define('CPAPPHOURBK_BLOCK_TIMES_PROCESS', true);
@@ -4466,7 +4497,7 @@ class CP_AppBookingPlugin extends CP_APPBOOK_BaseClass {
                 $form_data[0][$i]->userhelpTooltip = $this->filter_allowed_tags(__($form_data[0][$i]->userhelpTooltip,'appointment-hour-booking'));
                 $form_data[0][$i]->userhelp = $this->filter_allowed_tags(__($form_data[0][$i]->userhelp,'appointment-hour-booking'));
 
-                $form_data[0][$i]->csslayout = esc_attr(str_replace('"', ' ', sanitize_text_field(__($form_data[0][$i]->csslayout,'appointment-hour-booking'))));
+                $form_data[0][$i]->csslayout = trim( preg_replace( '/[^a-zA-Z0-9_\-\s]/', '', sanitize_text_field( __( $form_data[0][ $i ]->csslayout, 'appointment-hour-booking' ) ) ) );
 
                 if (property_exists($form_data[0][$i], 'predefined') && $form_data[0][$i]->predefined != '' && $form_data[0][$i]->ftype != 'fapp')
                     $form_data[0][$i]->predefined = __($form_data[0][$i]->predefined,'appointment-hour-booking');

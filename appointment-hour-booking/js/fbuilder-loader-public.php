@@ -71,34 +71,25 @@ fbuilderjQuery(function(){
     }
 ?>
         var fcount = 1;
-        var fcount_tags = 1;
         var fnum = "_" + fcount;
         var cp_avoid_hidden = false;
         while (20 > fcount || typeof window["cp_appbooking_fbuilder_config" + fnum] !== 'undefined')
         {
             try {
-                var cp_appbooking_fbuilder_config = window["cp_appbooking_fbuilder_config" + fnum];
-                if (typeof cp_appbooking_fbuilder_config !== 'undefined')
+                var raw_config = window["cp_appbooking_fbuilder_config" + fnum];
+                if (typeof raw_config !== 'undefined')
                 {
-                    var $form = $();
-                    while (20 > fcount_tags)
+                    var cp_appbooking_fbuilder_config = $.parseJSON(raw_config.obj);
+                    if (typeof raw_config.form_structure === 'string' && raw_config.form_structure !== '')
+                        cp_appbooking_fbuilder_config.form_structure = raw_config.form_structure;
+
+                    var $form = $.fbuilder.findTrustedForm(cp_appbooking_fbuilder_config.token);
+                    var formIdStr = $form.length ? String($form.attr('id') || '') : '';
+                    var idMatch = formIdStr.match(/_(\d+)$/);
+                    var fcount_tags = idMatch ? parseInt(idMatch[1], 10) : parseInt(String(cp_appbooking_fbuilder_config.identifier || fnum).replace(/[^0-9]/g, ''), 10);
+
+                    if ($form.length && fcount_tags > 0 && $form.find('#fbuilder_' + fcount_tags).length)
                     {
-                        $form = $('form.cpp_form[id="cp_appbooking_pform_' + fcount_tags + '"]').first();
-                        if (!$form.length)
-                            $form = $('form[id="cp_appbooking_pform_' + fcount_tags + '"]').first();
-                        if ($form.length && $form.find('#fbuilder_' + fcount_tags).length)
-                            break;
-                        fcount_tags++;
-                    }
-                    if (!$form.length)
-                    {
-                        $form = $('form.cpp_form[id="cp_appbooking_pform_' + fcount_tags + '"]').first();
-                        if (!$form.length)
-                            $form = $('form[id="cp_appbooking_pform_' + fcount_tags + '"]').first();
-                    }
-                    if ($form.length && $form.find('#fbuilder_' + fcount_tags).length)
-                    {
-                        cp_appbooking_fbuilder_config = $.parseJSON(cp_appbooking_fbuilder_config.obj);
                         cp_appbooking_fbuilder_config.identifier = "_" + fcount_tags;
 
                         var opt_identifier = $form.find("#fieldlist_" + fcount_tags).first();
@@ -116,7 +107,6 @@ fbuilderjQuery(function(){
                 }
             } catch (e) {}
             fcount++;
-            fcount_tags++;
             fnum = "_" + fcount;
         }
 
@@ -137,22 +127,25 @@ fbuilderjQuery(function(){
                                         try {
                                             $(".cp_avoid_hidden").each(function(){
                                                 var opt_identifier = $(this);
-                                                var $form = opt_identifier.closest("form.cpp_form");
-                                                if (!$form.length)
-                                                    $form = opt_identifier.closest("form");
+                                                var $form = opt_identifier.closest("form[data-ahb-token]");
                                                 if ($form.length && (typeof opt_identifier.attr("fnum") !== 'undefined') && !opt_identifier.is(':hidden') && !opt_identifier.hasClass("cp_v_v"))
                                                 {
-                                                    opt_identifier.addClass("cp_v_v");
                                                     var fnum = opt_identifier.attr("fnum");
                                                     var fcount_tags = opt_identifier.attr("fcount_tags");
-                                                    var cp_appbooking_fbuilder_config = window["cp_appbooking_fbuilder_config" + fnum];
-                                                    if (typeof cp_appbooking_fbuilder_config !== 'undefined')
+                                                    var raw_config = window["cp_appbooking_fbuilder_config" + fnum];
+                                                    if (typeof raw_config !== 'undefined')
                                                     {
-                                                        cp_appbooking_fbuilder_config = $.parseJSON(cp_appbooking_fbuilder_config.obj);
-                                                        cp_appbooking_fbuilder_config.identifier = "_" + fcount_tags;
-                                                        var f = $form.find("#fbuilder_" + fcount_tags).first().fbuilder(cp_appbooking_fbuilder_config);
-                                                        f.fBuild.loadData("form_structure_" + fcount_tags);
-                                                        $.fbuilder.configValidate($form);
+                                                        var cp_appbooking_fbuilder_config = $.parseJSON(raw_config.obj);
+                                                        if (typeof raw_config.form_structure === 'string' && raw_config.form_structure !== '')
+                                                            cp_appbooking_fbuilder_config.form_structure = raw_config.form_structure;
+                                                        if ($.fbuilder.isTrustedForm($form, cp_appbooking_fbuilder_config.token))
+                                                        {
+                                                            opt_identifier.addClass("cp_v_v");
+                                                            cp_appbooking_fbuilder_config.identifier = "_" + fcount_tags;
+                                                            var f = $form.find("#fbuilder_" + fcount_tags).first().fbuilder(cp_appbooking_fbuilder_config);
+                                                            f.fBuild.loadData("form_structure_" + fcount_tags);
+                                                            $.fbuilder.configValidate($form);
+                                                        }
                                                     }
                                                 }
                                             });

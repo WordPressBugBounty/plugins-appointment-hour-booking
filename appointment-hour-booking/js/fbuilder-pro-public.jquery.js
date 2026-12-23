@@ -136,22 +136,39 @@
 	};
 				
 	
+	$.fbuilder['isTrustedForm'] = function($el, token)
+	{
+		if (!$el || !$el.length || typeof token !== 'string' || token === '') return false;
+		var el = $el[0];
+		if (!el || el.nodeName !== 'FORM') return false;
+		if ($el.hasClass('wp-block-search') || String($el.attr('role') || '').toLowerCase() === 'search') return false;
+		if (String($el.attr('method') || '').toLowerCase() !== 'post') return false;
+		return $el.attr('data-ahb-token') === token;
+	};
+
+	$.fbuilder['findTrustedForm'] = function(token, $context)
+	{
+		if (typeof token !== 'string' || token === '') return $();
+		var $ctx = $context || $(document);
+		return $('form[data-ahb-token]', $ctx).filter(function() {
+			return $.fbuilder.isTrustedForm($(this), token);
+		}).first();
+	};
+
 	$.fn.fbuilder = function(options){
 		var opt = $.extend({},
 					{
 						pub:false,
 						identifier:"",
-						title:""
+						title:"",
+						token:"",
+						form_structure:""
 					},options, true);
 				
 		var $container = $(this);
-		var $form = $container.closest('form.cpp_form');
-		if (!$form.length)
-			$form = $container.closest('form');
-		if (!$form.length)
-			$form = $('form.cpp_form[id="cp_appbooking_pform' + opt.identifier + '"]').first();
-		if (!$form.length)
-			$form = $('form[id="cp_appbooking_pform' + opt.identifier + '"]').first();
+		var $form = $container.closest('form[data-ahb-token]');
+		if (!$form.length || !$.fbuilder.isTrustedForm($form, opt.token))
+			$form = $.fbuilder.findTrustedForm(opt.token);
 
 		opt.messages = $.extend({
 					previous: "Previous",
@@ -376,49 +393,90 @@
 					   return items;
 					},
 				loadData:function(f) {
-                    var d, e;
+                    var d;
                     
                     // 1. Identify if we are inside the Gutenberg iframe or the main document
                     var $iframe = jQuery('iframe[name="editor-canvas"]');
                     var $context = $iframe.length ? $iframe.contents() : jQuery(document);
                     
-                    // 2. Scope lookup strictly to the plugin's own rendered <form> and its hidden <input>
-                    var $targetForm = $form.length
+                    // 2. Accept ONLY a plugin-rendered <form> carrying the exact per-request token
+                    var $targetForm = ($form.length && $.fbuilder.isTrustedForm($form, opt.token))
                         ? $form
-                        : jQuery('form.cpp_form[id="cp_appbooking_pform' + opt.identifier + '"]', $context).first();
+                        : $.fbuilder.findTrustedForm(opt.token, $context);
                     if (!$targetForm.length) {
-                        $targetForm = jQuery('form[id="cp_appbooking_pform' + opt.identifier + '"]', $context).first();
+                        return;
                     }
-                    if ($targetForm.length) {
-                        e = $targetForm.children('input[type="hidden"]').filter(function() {
-                            return this.name === f;
-                        }).first();
-                        if (!e.length) {
-                            e = $targetForm.find('input[type="hidden"]').filter(function() {
-                                return this.name === f;
-                            }).first();
+                    
+                    // 3. Read form_structure strictly from the server-localized config object (never from DOM hidden inputs)
+                    var formVal = (typeof opt.form_structure === 'string' && opt.form_structure !== '') ? opt.form_structure : '';
+                    if (!formVal) {
+                        return;
+                    }
+
+                    // Strict whitelist of configurable field properties (internal runtime state is never copied)
+                    var commonAllowedKeys = [
+                        'name', 'shortlabel', 'index', 'ftype', 'title', 'userhelp', 'userhelpTooltip',
+                        'csslayout', 'required', 'size', 'predefined', 'predefinedClick', 'readonly'
+                    ];
+                    var typeAllowedKeys = {
+                        ftext: ['minlength', 'maxlength', 'equalTo'],
+                        fnumber: ['dformat', 'thousandSeparator', 'decimalSymbol', 'min', 'max', 'formatDynamically'],
+                        femail: ['equalTo'],
+                        fdate: ['dformat', 'showDropdown', 'dropdownRange', 'minDate', 'maxDate', 'invalidDates', 'tmpinvalidDates', 'working_dates', 'defaultDate', 'defaultTime', 'showDatepicker', 'showTimepicker', 'minHour', 'maxHour', 'minMinute', 'maxMinute', 'stepHour', 'stepMinute', 'dateFormat'],
+                        ftextarea: ['rows', 'minlength', 'maxlength'],
+                        fcheck: ['choices', 'choicesVal', 'choicesDep', 'choiceSelected', 'showDep', 'layout', 'merge', 'max'],
+                        fradio: ['choices', 'choicesVal', 'choicesDep', 'choiceSelected', 'showDep', 'layout'],
+                        fdropdown: ['choices', 'choicesVal', 'choicesDep', 'choiceSelected', 'showDep', 'merge', 'multiple'],
+                        ffile: ['accept', 'upload_size', 'multiple'],
+                        fpassword: ['minlength', 'maxlength', 'equalTo'],
+                        fPhone: ['dformat'],
+                        fCommentArea: [],
+                        fSectionBreak: [],
+                        fPageBreak: [],
+                        facceptance: ['value', 'url', 'message', 'vt'],
+                        fapp: [
+                            'services', 'openhours', 'allOH', 'dateFormat', 'showDropdown',
+                            'showTotalCost', 'showTotalCostFormat', 'showEndTime', 'usedSlotsCheckbox',
+                            'avoidOverlaping', 'emptySelectCheckbox', 'emptySelect', 'dropdownRange',
+                            'working_dates', 'numberOfMonths', 'maxNumberOfApp', 'showAllServices',
+                            'allowDifferentQuantities', 'allowSelectSameSlot', 'firstDay', 'minDate',
+                            'maxDate', 'defaultDate', 'invalidDates', 'tmpinvalidDates', 'bSlotsCheckbox',
+                            'bSlots', 'militaryTime', 'quantityMin', 'tz', 'initialapp', 'initialID',
+                            'notShowBookedDate', 'showWeek', 'autonum', 'autonumStaff', 'showQuantity',
+                            'allowTZCache'
+                        ]
+                    };
+                    var allowedFormKeys = {
+                        title: true, description: true, formlayout: true,
+                        formtemplate: true, evalequations: true, autocomplete: true, autofocus: true
+                    };
+                    function filterFieldProps(baseObj, rawField) {
+                        var clean = {};
+                        if (!rawField || typeof rawField !== 'object') return clean;
+                        var keys = commonAllowedKeys.concat(typeAllowedKeys[rawField.ftype] || []);
+                        for (var idx = 0; idx < keys.length; idx++) {
+                            var k = keys[idx];
+                            if (!Object.prototype.hasOwnProperty.call(rawField, k)) continue;
+                            if (typeof baseObj[k] === 'function') continue;
+                            clean[k] = rawField[k];
                         }
-                    } else {
-                        e = jQuery();
+                        return clean;
                     }
                     
                     try {
-                        // 3. Extract the value and ensure it is not undefined/empty before parsing
-                        var formVal = e.val();
-                        
                         if (formVal) {
                             this.formId = $targetForm.attr("id");
                             d = jQuery.parseJSON(formVal);
                             
-                            if (d && 2 == d.length) {
+                            if (d && 2 == d.length && Array.isArray(d[0])) {
                                 items = [];
                                 const allowedTypes = ["ftext", "fnumber", "femail", "fdate", "ftextarea", "fcheck","fradio", "fdropdown", "ffile", "fpassword", "fPhone","fCommentArea", "fSectionBreak", "fPageBreak","fapp","facceptance"]; 
                                 
                                 for(var i = 0; i < d[0].length; i++) {
-                                    if (allowedTypes.includes(d[0][i].ftype) && typeof jQuery.fbuilder.controls[d[0][i].ftype] === 'function') {
+                                    if (d[0][i] && allowedTypes.includes(d[0][i].ftype) && typeof jQuery.fbuilder.controls[d[0][i].ftype] === 'function') {
                                         var obj = new jQuery.fbuilder.controls[d[0][i].ftype]();
-                                        obj = jQuery.extend(!0, {}, obj, d[0][i]);
-                                        obj.name = obj.name + opt.identifier;
+                                        obj = jQuery.extend(!0, {}, obj, filterFieldProps(obj, d[0][i]));
+                                        obj.name = String(obj.name || ('fieldname' + i)).replace(/[^a-zA-Z0-9_-]/g, '') + opt.identifier;
                                         obj.form_identifier = opt.identifier;
                                         obj.init();
                                         items[items.length] = obj;
@@ -426,7 +484,21 @@
                                 }
                                 
                                 theForm = new fform();
-                                theForm = jQuery.extend(theForm, d[1][0]);
+                                if (Array.isArray(d[1]) && d[1][0] && typeof d[1][0] === 'object') {
+                                    var cleanFormMeta = {};
+                                    for (var fk in d[1][0]) {
+                                        if (Object.prototype.hasOwnProperty.call(d[1][0], fk) && allowedFormKeys[fk]) {
+                                            cleanFormMeta[fk] = d[1][0][fk];
+                                        }
+                                    }
+                                    if (typeof cleanFormMeta.formlayout === 'string') {
+                                        cleanFormMeta.formlayout = cleanFormMeta.formlayout.replace(/[^a-zA-Z0-9_-]/g, '');
+                                    }
+                                    if (typeof cleanFormMeta.formtemplate === 'string') {
+                                        cleanFormMeta.formtemplate = cleanFormMeta.formtemplate.replace(/[^a-zA-Z0-9_-]/g, '');
+                                    }
+                                    theForm = jQuery.extend(theForm, cleanFormMeta);
+                                }
                                 reloadItemsPublic();
                             }
                         }

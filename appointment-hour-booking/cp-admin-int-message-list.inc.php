@@ -569,12 +569,12 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                         }
                         $raw_text = trim( $raw_text );
 
-                        $data = str_replace( "\n", '<br />', str_replace( '<', '&lt;', $raw_text ) );
+                        $data = str_replace( "\n", '<br />', esc_html( $raw_text ) );
                         foreach ( $posted_data as $item => $value ) {
                             if ( strpos( $item, '_url' ) && $value != '' ) {
                                 $field_key = str_replace( '_url', '', $item );
                                 if ( ! empty( $posted_data[ $field_key ] ) && is_string( $posted_data[ $field_key ] ) && is_array( $value ) && ! empty( $value[0] ) ) {
-                                    $search_label = str_replace( '<', '&lt;', $posted_data[ $field_key ] );
+                                    $search_label = esc_html( $posted_data[ $field_key ] );
                                     $data         = str_replace(
                                         $search_label,
                                         '<a href="' . esc_url( $value[0] ) . '" target="_blank">' . esc_html( $posted_data[ $field_key ] ) . '</a><br />',
@@ -583,7 +583,6 @@ $ai_reply_enabled = ( get_option( 'cpappb_ai_reply_enabled', '0' ) === '1' );
                                 }
                             }
                         }
-                        $data = str_replace( '&lt;img ', '<img ', $data );
                         $data = $this->filter_allowed_tags( apply_filters( 'cpappb_booking_orders_item', $data, $posted_data ) );
 
                         if ( '' !== $appts ) {

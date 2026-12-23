@@ -23,29 +23,56 @@ if( !class_exists( 'CPAPPB_SingleDaysSelection' ) )
 		{
 			global $wpdb, $cp_appb_plugin;
 
-			// Insertion in database
-			if(
-				isset( $_REQUEST[ 'CPAPPB_SingleDaysSelection_id' ] )
-			)
-			{
-			    $wpdb->delete( $wpdb->prefix."cpappbk_SingleDaysSelection", array( 'formid' => $form_id ), array( '%d' ) );
+			$form_id = intval( $form_id );
+
+			// Insertion in database (POST-only with nonce and capability check)
+			if (
+				isset( $_SERVER['REQUEST_METHOD'] ) &&
+				'POST' === $_SERVER['REQUEST_METHOD'] &&
+				isset( $_POST['CPAPPB_SingleDaysSelection_id'] )
+			) {
+				if (
+					! is_admin() ||
+					! (
+						current_user_can( 'manage_options' ) ||
+						( is_object( $cp_appb_plugin ) && method_exists( $cp_appb_plugin, 'check_current_user_access_settings' ) && $cp_appb_plugin->check_current_user_access_settings( $form_id ) )
+					)
+				) {
+					return;
+				}
+
+				if ( ! isset( $_POST['anonce'] ) ) {
+					wp_die( esc_html__( 'Security check failed.', 'appointment-hour-booking' ), 403 );
+				}
+				check_admin_referer( 'cpappb_actions_admin_form_' . $form_id, 'anonce' );
+
+				$autosel_enable  = ( isset( $_POST['sds_autosel_enable'] ) && '1' === (string) $_POST['sds_autosel_enable'] ) ? 1 : 0;
+				$number_of_days  = isset( $_POST['sds_numberOfDays'] ) ? max( 1, intval( $_POST['sds_numberOfDays'] ) ) : 6;
+				$number_of_slots = isset( $_POST['sds_numberOfSlots'] ) ? max( 1, intval( $_POST['sds_numberOfSlots'] ) ) : 6;
+				$raw_css_class   = isset( $_POST['sds_calendarCSSClass'] ) ? sanitize_text_field( wp_unslash( $_POST['sds_calendarCSSClass'] ) ) : 'custom';
+				$css_class       = trim( preg_replace( '/[^a-zA-Z0-9_\-\s]/', '', $raw_css_class ) );
+				if ( '' === $css_class ) {
+					$css_class = 'custom';
+				}
+				$format_date    = isset( $_POST['sds_formatDate'] ) ? sanitize_text_field( wp_unslash( $_POST['sds_formatDate'] ) ) : 'DD dd MM yy';
+				$str_more_slots = isset( $_POST['sds_str_more_slots'] ) ? sanitize_text_field( wp_unslash( $_POST['sds_str_more_slots'] ) ) : 'Show more slots';
+				$str_more_days  = isset( $_POST['sds_str_more_days'] ) ? sanitize_text_field( wp_unslash( $_POST['sds_str_more_days'] ) ) : 'Show more days';
+
+				$wpdb->delete( $wpdb->prefix . 'cpappbk_SingleDaysSelection', array( 'formid' => $form_id ), array( '%d' ) );
 				$wpdb->insert(
-								$wpdb->prefix."cpappbk_SingleDaysSelection",
-								array(
-									'formid' => $form_id,
-                                    'autosel_enable'	 => sanitize_text_field($_REQUEST["sds_autosel_enable"]),
-									'numberOfDays'	 => intval($_REQUEST["sds_numberOfDays"]),
-                                    'numberOfSlots'	 => intval($_REQUEST["sds_numberOfSlots"]),
-
-                                    'calendarCSSClass'	 => sanitize_text_field($_REQUEST["sds_calendarCSSClass"]),
-                                    'formatDate'	 => sanitize_text_field($_REQUEST["sds_formatDate"]),
-                                    'str_more_slots'	 => sanitize_text_field($_REQUEST["sds_str_more_slots"]),
-                                    'str_more_days'	 => sanitize_text_field($_REQUEST["sds_str_more_days"]),
-
-								),
-								array( '%d', '%d', '%d', '%d',
-                                       '%s', '%s', '%s', '%s')
-							);
+					$wpdb->prefix . 'cpappbk_SingleDaysSelection',
+					array(
+						'formid'           => $form_id,
+						'autosel_enable'   => $autosel_enable,
+						'numberOfDays'     => $number_of_days,
+						'numberOfSlots'    => $number_of_slots,
+						'calendarCSSClass' => $css_class,
+						'formatDate'       => $format_date,
+						'str_more_slots'   => $str_more_slots,
+						'str_more_days'    => $str_more_days,
+					),
+					array( '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%s' )
+				);
 			}
 
 
@@ -194,17 +221,19 @@ if( !class_exists( 'CPAPPB_SingleDaysSelection' ) )
 
 
 
-        public function pp_ahb_csslayout ($CSSClass, $formid)
+        public function pp_ahb_csslayout ( $CSSClass, $formid )
         {
             global $wpdb, $cp_appb_plugin;
 
-
-
-            $myrow = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM ".$wpdb->prefix."cpappbk_SingleDaysSelection WHERE formid=%d AND autosel_enable=1", $formid ) );  
-            if (!count($myrow))
+            $myrow = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM " . $wpdb->prefix . "cpappbk_SingleDaysSelection WHERE formid=%d AND autosel_enable=1", $formid ) );
+            if ( ! count( $myrow ) ) {
                 return $CSSClass;
+            }
 
-            return $myrow[0]->calendarCSSClass.' '.$CSSClass;
+            $tokens      = preg_split( '/\s+/', trim( (string) $myrow[0]->calendarCSSClass . ' ' . (string) $CSSClass ), -1, PREG_SPLIT_NO_EMPTY );
+            $safe_tokens = array_filter( array_map( 'sanitize_html_class', $tokens ), 'strlen' );
+
+            return implode( ' ', $safe_tokens );
         }
 
 
@@ -220,15 +249,20 @@ if( !class_exists( 'CPAPPB_SingleDaysSelection' ) )
             if (!count($myrow))
                 return $form_code;
 
+            $safe_class = sanitize_html_class( (string) $myrow[0]->calendarCSSClass );
+            if ( '' === $safe_class ) {
+                $safe_class = 'custom';
+            }
+
            ob_start();
 ?>
 
-var numberOfDays = <?php echo intval($myrow[0]->numberOfDays); ?>;
-var numberOfSlots = <?php echo intval($myrow[0]->numberOfSlots); ?>;
-var calendarCSSClass = "<?php echo esc_js($myrow[0]->calendarCSSClass); ?>";
-var formatDate = "<?php echo esc_js($myrow[0]->formatDate); ?>";
-var str_more_slots = "<?php echo esc_js($myrow[0]->str_more_slots); ?>";
-var str_more_days = "<?php echo esc_js($myrow[0]->str_more_days); ?>";
+var numberOfDays = <?php echo intval( $myrow[0]->numberOfDays ); ?>;
+var numberOfSlots = <?php echo intval( $myrow[0]->numberOfSlots ); ?>;
+var calendarCSSClass = <?php echo wp_json_encode( $safe_class ); ?>;
+var formatDate = <?php echo wp_json_encode( wp_strip_all_tags( (string) $myrow[0]->formatDate ) ); ?>;
+var str_more_slots = <?php echo wp_json_encode( wp_strip_all_tags( (string) $myrow[0]->str_more_slots ) ); ?>;
+var str_more_days = <?php echo wp_json_encode( wp_strip_all_tags( (string) $myrow[0]->str_more_days ) ); ?>;
 jQuery(document).one('showHideDepEvent', function(){
     (function($) {
         function initLinks(cal)
@@ -260,10 +294,12 @@ jQuery(document).one('showHideDepEvent', function(){
                     var mm = new Date(parseInt($(this).attr("data-year")),parseInt($(this).attr("data-month")),1);
                     var monthSelected = $.datepicker.formatDate("yy-mm",mm);
                     mm.setDate($(this).text()*1);
-                    opts += '<div class="datelink hide" n="0" href="" d="'+$(this).text()+'" m="'+monthSelected+'" i="'+i+'"><a>'+$.datepicker.formatDate(formatDate,mm)+'</a></div>';
+                    var safeDateLabel = $('<div/>').text($.datepicker.formatDate(formatDate,mm)).html();
+                    opts += '<div class="datelink hide" n="0" href="" d="'+parseInt($(this).text(),10)+'" m="'+monthSelected+'" i="'+i+'"><a>'+safeDateLabel+'</a></div>';
                     i++;
                 });
-                opts += '<div class="more_days" i="0"><a>'+str_more_days+'</a></div>';
+                var safeMoreDays = $('<div/>').text(str_more_days).html();
+                opts += '<div class="more_days" i="0"><a>'+safeMoreDays+'</a></div>';
                 $("#ahb_links_"+cal).html(opts);
                 showLinkDay();
                 function showLinkDay()
@@ -303,7 +339,8 @@ jQuery(document).one('showHideDepEvent', function(){
                     $(this).attr("i",i).addClass("hide");
                     i++;
                 });
-                element.append('<div class="more_slots" i="0"><a>'+str_more_slots+'</a></div>');
+                var safeMoreSlots = $('<div/>').text(str_more_slots).html();
+                element.append('<div class="more_slots" i="0"><a>'+safeMoreSlots+'</a></div>');
                 showSlots(false);
             }
             function showSlots(if_click)
